@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>zcqy · 字卡版</title>
+<title>zcqy · 字卡版 2.1</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{height:100%;overflow:hidden}
@@ -202,11 +202,12 @@ const rand=(a,b)=>{a=+a;b=+b;if(b<a)[a,b]=[b,a];return a+Math.floor(Math.random(
 const uid=()=>Math.random().toString(36).slice(2,9);
 const hhmm=()=>new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
 const nowStr=()=>new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
-const KEYS='ABCDEF';
+const KEYS='ABCDEF', STORAGE21='zcqy-planet-v21-state', JOURNAL21='zcqy-planet-v21-msg:';
 
 /* ============ 数据 ============ */
 const EMOJIS=['😀','😄','🥺','🥰','😚','😭','😴','🤔','😅','😌','🙈','🫶','❤️','✨','🌷','🐱','🌙','☕','🍜','🎧','📚','💤'];
 const GIFTS=['🌷 郁金香','💐 花束','🍱 便当','🍜 热汤面','🍰 蛋糕','☕ 咖啡','🧋 奶茶','🧸 小熊','📚 一本书','🎁 礼盒','🧣 围巾','🍎 水果'];
+const WRITING_DEFAULT={diaryChance:20,letterChance:15,interval:60,diaryMin:2,diaryMax:6,letterMin:2,letterMax:7};
 const DEFAULT_CFG={min:3,max:7,countMin:1,countMax:2,gapMin:1,gapMax:3,idle:6,active:true,repeat:true,typing:true,proMin:1,proMax:2};
 function newRole(name){
   return {id:uid(),name:name||'我的角色',avatar:'',callMedia:{},
@@ -215,18 +216,18 @@ function newRole(name){
     answers:'听你的\n都可以呀\n那就这个吧\n好啊\n我也正想说\n你想的真周到',
     call:'喂，听得到吗\n我在呢\n今天过得怎么样\n好想听听你的声音\n你忙你的，我陪着你\n别熬夜啦',
     focus:'好，我陪你\n安静忙吧，我在\n需要我就叫我',
-    diary:'今天路过花店，想起了你。\n今天也要好好吃饭呀。',
-    letters:'今天想给你写一封信，希望你过得开心。\n记得照顾好自己。',
+    diary:'今天路过花店，想起了你。\n今天也要好好吃饭呀。\n忙完手头的事，终于有时间坐下来写几句。\n窗外的天色慢慢暗了。\n希望明天也能遇到一点有趣的事情。\n给自己留一点安静的时间。\n想把今天的心情认真记下来。\n晚一点再去休息。',
+    letters:'今天想给你写一封信，希望你过得开心。\n记得照顾好自己。\n有些小事总想找个机会与你分享。\n累了的话，就给自己放个小假吧。\n希望你今天遇到了值得开心的事情。\n等你有空的时候再回信。\n愿你有好心情。\n下次再慢慢聊。',
     comments:'辛苦啦\n抱抱你\n早点休息',
     caught:'被我发现了吧。\n怎么偷偷看日记呀？',
-    cfg:{...DEFAULT_CFG},chat:[],journals:[],mail:[],gifts:[]};
+    cfg:{...DEFAULT_CFG},writing:{...WRITING_DEFAULT},nextDiaryAt:0,nextLetterAt:0,chat:[],journals:[],roleDiaries:[],mail:[],gifts:[]};
 }
 const CALL_DEFAULT={enabled:true,voice:20,video:10,interval:10,sound:true};
-const DEF={app:{calls:{...CALL_DEFAULT},name:'zcqy',theme:'lavender',wall:'',chance:20,replyChance:75,emojiChance:35,focus:{on:false,kind:'study',since:0}},stickers:[],active:0,roles:[newRole('我的角色')]};
+const DEF={app:{calls:{...CALL_DEFAULT},historyDays:0,name:'zcqy',theme:'lavender',wall:'',chance:20,replyChance:75,emojiChance:35,focus:{on:false,kind:'study',since:0}},stickers:[],active:0,roles:[newRole('我的角色')]};
 let S=load();
 function load(){
   try{
-    const raw=JSON.parse(localStorage.getItem(KEYS));
+    const raw=JSON.parse(localStorage.getItem(STORAGE21)||localStorage.getItem(KEYS));
     return normalize(raw);
   }catch(e){return fresh()}
 }
@@ -235,32 +236,77 @@ function normalize(raw){
     if(!raw||!Array.isArray(raw.roles)||!raw.roles.length)return fresh();
     raw.app={...DEF.app,...(raw.app||{})};
     raw.app.calls={...CALL_DEFAULT,...(raw.app.calls||{})};
+    raw.app.historyDays=[0,7,30,90].includes(+raw.app.historyDays)?+raw.app.historyDays:0;
     raw.app.calls.voice=clampPct(raw.app.calls.voice);raw.app.calls.video=Math.min(100-raw.app.calls.voice,clampPct(raw.app.calls.video));
     raw.app.calls.interval=Math.max(1,Math.min(180,+raw.app.calls.interval||10));
     if(raw.app.name==='小小星球'||!raw.app.name)raw.app.name='zcqy';
     if(typeof raw.app.emojiChance!=='number')raw.app.emojiChance=35;
     if(!raw.app.focus||typeof raw.app.focus!=='object')raw.app.focus={on:false,kind:'study',since:0};
     raw.stickers=Array.isArray(raw.stickers)?raw.stickers:[];
-    raw.roles.forEach(r=>{r.callMedia=r.callMedia||{};r.cfg={...DEFAULT_CFG,...(r.cfg||{})};['chat','journals','mail','gifts'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[]})});
+    raw.roles.forEach((r,i)=>{
+      r.id=r.id||'legacy-role-'+i;r.callMedia=r.callMedia||{};r.cfg={...DEFAULT_CFG,...(r.cfg||{})};
+      r.writing={...WRITING_DEFAULT,...(r.writing||{})};
+      ['diaryChance','letterChance'].forEach(k=>r.writing[k]=clampPct(r.writing[k]));
+      r.writing.interval=Math.max(1,Math.min(1440,Math.round(+r.writing.interval||60)));
+      for(const kind of ['diary','letter']){let a=kind+'Min',b=kind+'Max';r.writing[a]=Math.max(1,Math.min(30,Math.round(+r.writing[a]||2)));r.writing[b]=Math.max(r.writing[a],Math.min(30,Math.round(+r.writing[b]||6)))}
+      ['chat','journals','roleDiaries','mail','gifts'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[]});
+      // Preserve user-edited pools; expand only the exact original examples.
+      const defaults=DEF.roles[0];
+      if(r.diary==='今天路过花店，想起了你。\n今天也要好好吃饭呀。')r.diary=defaults.diary;
+      if(r.letters==='今天想给你写一封信，希望你过得开心。\n记得照顾好自己。')r.letters=defaults.letters;
+      for(const k of ['chat','journals','roleDiaries','mail'])r[k].forEach((m,j)=>{if(!m.id)m.id='old-'+r.id+'-'+k+'-'+j+'-'+hashText(JSON.stringify(m));if(!Number.isFinite(m.ts))m.ts=Date.now()});
+      if(!r.nextDiaryAt)r.nextDiaryAt=Date.now()+r.writing.interval*60000;
+      if(!r.nextLetterAt)r.nextLetterAt=Date.now()+r.writing.interval*60000;
+    });
     raw.active=Math.min(Math.max(0,raw.active|0),raw.roles.length-1);
     return raw;
   }catch(e){return fresh()}
 }
 function fresh(){return JSON.parse(JSON.stringify(DEF))}
 function clampPct(v){return Math.max(0,Math.min(100,Math.round(+v||0)))}
-let db=null;
-function openDB(){return new Promise((resolve,reject)=>{
-  const req=indexedDB.open('zcqy-planet-v2',1);
+function hashText(t){let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return (h>>>0).toString(36)}
+function tag(m){if(!m.id)m.id=Date.now().toString(36)+'-'+uid()+'-'+uid();if(!Number.isFinite(m.ts))m.ts=Date.now();return m}
+let db=null,ready=false,lastPrune=0,resetting=false;
+function openDB(name='zcqy-planet-v21'){return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(name,1);
   req.onupgradeneeded=()=>req.result.createObjectStore('state');
   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('locked'));
 })}
-function readDB(){return new Promise((resolve,reject)=>{
-  const req=db.transaction('state').objectStore('state').get('main');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+function readDB(d=db){return new Promise((resolve,reject)=>{
+  const req=d.transaction('state').objectStore('state').get('main');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
 })}
-function save(){
-  if(db){try{const tx=db.transaction('state','readwrite');tx.objectStore('state').put(S,'main');tx.onabort=()=>toast('保存失败，请立即导出备份');return true}catch(e){toast('保存失败，请立即导出备份');return false}}
-  try{localStorage.setItem(KEYS,JSON.stringify(S));return true}catch(e){toast('本地空间不足，请导出备份');return false}
+function addChat(r,m){tag(m);r.chat.push(m);try{localStorage.setItem(JOURNAL21+m.id,JSON.stringify({role:r.id,msg:m}))}catch(e){}}
+function pendingJournal(){const list=[];try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&key.startsWith(JOURNAL21)){try{const e=JSON.parse(localStorage.getItem(key));if(e&&e.msg?.id)list.push({key,...e})}catch(e){}}}}catch(e){}return list}
+function mergeList(old=[],incoming=[],reverse=false){const map=new Map();for(const m of old){if(m?.id)map.set(m.id,m)}
+ for(const m of incoming){if(!m?.id)continue;const prev=map.get(m.id);map.set(m.id,prev?{...prev,...m,...((prev.open||m.open)?{open:true}:{})}:m)}
+ return [...map.values()].sort((a,b)=>reverse?b.ts-a.ts:a.ts-b.ts);
 }
+function applyJournal(state,entries=pendingJournal()){for(const e of entries){const r=state.roles.find(x=>x.id===e.role);if(r)r.chat=mergeList(r.chat,[e.msg])}}
+function mergeState(stored,incoming){if(!stored)return incoming;
+ const prev=normalize(stored);
+ for(const r of incoming.roles){const old=prev.roles.find(x=>x.id===r.id);if(!old)continue;
+  r.chat=mergeList(old.chat,r.chat);r.mail=mergeList(old.mail,r.mail,true);r.journals=mergeList(old.journals,r.journals,true);r.roleDiaries=mergeList(old.roleDiaries,r.roleDiaries,true);
+  if(JSON.stringify(old.writing)===JSON.stringify(r.writing)){r.nextDiaryAt=Math.max(old.nextDiaryAt||0,r.nextDiaryAt||0);r.nextLetterAt=Math.max(old.nextLetterAt||0,r.nextLetterAt||0);}
+ }return incoming;
+}
+function pruneHistory(state){const days=state.app.historyDays;if(!days)return false;const cutoff=Date.now()-days*86400000;let changed=false;for(const r of state.roles){const n=r.chat.length;r.chat=r.chat.filter(m=>!Number.isFinite(m.ts)||m.ts>=cutoff);changed=changed||n!==r.chat.length}return changed}
+function cleanJournal(entries){try{for(const e of entries)localStorage.removeItem(e.key)}catch(e){}}
+function save(opts={}){
+ if(!ready)return false;
+ const entries=opts.replace?[]:pendingJournal();
+ for(const r of S.roles)for(const k of ['chat','mail','journals','roleDiaries'])for(const m of r[k])tag(m);
+ const incoming=JSON.parse(JSON.stringify(S));
+ if(db){try{const tx=db.transaction('state','readwrite'),store=tx.objectStore('state');
+   const req=store.get('main');req.onsuccess=()=>{const state=opts.replace?incoming:mergeState(req.result,incoming);applyJournal(state,entries);pruneHistory(state);store.put(state,'main')};
+   tx.oncomplete=()=>cleanJournal(entries);
+   tx.onabort=()=>{try{localStorage.setItem(STORAGE21,JSON.stringify(incoming))}catch(e){}toast('保存未确认，请立即导出备份')};return true
+ }catch(e){toast('保存失败，请立即导出备份');return false}}
+ try{const previous=opts.replace?null:JSON.parse(localStorage.getItem(STORAGE21)||'null');const state=mergeState(previous,incoming);applyJournal(state,entries);pruneHistory(state);localStorage.setItem(STORAGE21,JSON.stringify(state));cleanJournal(entries);return true}catch(e){toast('本地空间不足，请导出备份');return false}
+}
+async function reconcile(){if(!ready||resetting)return;try{const stored=db?await readDB():JSON.parse(localStorage.getItem(STORAGE21)||'null');if(!stored)return;const merged=mergeState(stored,JSON.parse(JSON.stringify(S)));applyJournal(merged);pruneHistory(merged);
+ for(const r of S.roles){const m=merged.roles.find(x=>x.id===r.id);if(m){for(const k of ['chat','mail','journals','roleDiaries','nextDiaryAt','nextLetterAt'])r[k]=m[k]}}
+ if(page==='chat')refreshChat(R());else updateWritingLists(R());
+}catch(e){}}
 const R=()=>S.roles[S.active];
 const cfg=r=>r.cfg||DEFAULT_CFG;
 
@@ -357,7 +403,7 @@ function render(){
   if(page==='pool'){
     const fields=[['pool','聊天字卡','每行一张卡，等概率抽取'],['proactive','主动消息卡池',''],['answers','提问卡附言','对方选完答案后附的一句话'],
       ['call','通话台词','打电话时偶尔说的一句'],
-      ['focus','专注陪伴开场','进入专注时对方说的一句'],['diary','角色日记',''],['letters','角色信件',''],['comments','留言 / 回礼回复',''],['caught','偷看被发现','']];
+      ['focus','专注陪伴开场','进入专注时对方说的一句'],['diary','角色日记','每行一张句卡，随机不重复组合成段落'],['letters','角色信件','每行一张句卡，随机不重复组合成信件'],['comments','留言 / 回礼回复',''],['caught','偷看被发现','']];
     h=head+`<main><div class="scroll">${navHTML('专属卡池')}
       <p class="sub">当前角色：${esc(r.name)} · 每行一张卡</p>
       ${fields.map(([k,t,tip])=>`<label>${t}${tip?` · ${tip}`:''}</label><textarea id="p_${k}">${esc(r[k]||'')}</textarea>`).join('')}
@@ -368,22 +414,18 @@ function render(){
   if(page==='diary') h=head+`<main><div class="scroll">${navHTML('双向日记')}
       <section><h3>我的日记</h3><textarea id="journal" placeholder="今天发生了什么…"></textarea>
         <div class="row" style="margin-top:10px"><button class="primary" style="flex:1" onclick="saveJournal()">保存日记</button></div></section>
-      ${r.journals.length?'':`<p class="sub" style="text-align:center;margin-top:18px">还没有日记，写一篇试试</p>`}
-      ${r.journals.map(j=>`<section><small>${esc(j.time)}</small><pre>${esc(j.text)}</pre>
-        ${j.comment?`<div class="qnote">角色留言：${esc(j.comment)}</div>`:''}</section>`).join('')}
-      <section><h3>角色的私人日记</h3>
-        <div class="row"><button class="primary" style="flex:1" onclick="peekDiary()">悄悄翻开</button></div>
-        ${peek?`<pre style="margin-top:12px">${esc(peek)}</pre>`:`<p class="sub" style="margin-top:10px">有 ${S.app.chance}% 的概率被发现</p>`}</section>
+      <div id="myDiaryList">${myDiaryHTML(r)}</div>
+      <section><h3>角色的私人日记</h3><p class="sub">角色按设置随机写日记，已写好的内容不会改变。</p>
+        <div id="roleDiaryList">${roleDiaryHTML(r)}</div></section>
       </div></main>`;
 
   if(page==='letters') h=head+`<main><div class="scroll">${navHTML('私人邮局')}
       <section><label>标题</label><input id="subject" placeholder="给你的一封信">
         <label>正文</label><textarea id="letter" placeholder="写点什么…"></textarea>
         <div class="row" style="margin-top:12px"><button class="primary" style="flex:1" onclick="sendLetter()">寄出信件</button>
-        <button style="flex:1" onclick="receiveLetter()">看有没有来信</button></div></section>
-      ${r.mail.map((m,i)=>`<section><div class="row"><span class="chip">${m.me?'寄出':'收到'}</span><small style="flex:1">${esc(m.time)}</small></div>
-        <h3 style="margin-top:8px">${esc(m.subject)}</h3>
-        ${m.me||m.open?`<pre>${esc(m.text)}</pre>`:`<button class="primary" style="margin-top:6px" onclick="openMail(${i})">💌 拆开信封</button>`}</section>`).join('')}
+        <button style="flex:1" onclick="receiveLetter()">查看信箱</button></div>
+        <p class="sub">来信按概率自动到达；查看信箱不会生成新信。</p></section>
+      <div id="mailList">${mailHTML(r)}</div>
       </div></main>`;
 
   if(page==='gifts') h=head+`<main><div class="scroll">${navHTML('心意礼物')}
@@ -417,6 +459,10 @@ function render(){
         ${[['min','首次回复最短（秒）',0,120],['max','首次回复最长（秒）',0,120],['countMin','最少回复条数',1,10],['countMax','最多回复条数',1,10],['gapMin','连发最短间隔（秒）',0,60],['gapMax','连发最长间隔（秒）',0,60],['idle','主动消息等待（分钟）',1,180],['proMin','主动消息最少条数',1,10],['proMax','主动消息最多条数',1,10]].map(([k,t,a,b])=>`<label>${t}</label><input id="ic_${k}" type="number" min="${a}" max="${b}" value="${cfg(r)[k]}">`).join('')}
         ${[['active','开启主动消息'],['repeat','按间隔重复主动发送'],['typing','显示正在输入']].map(([k,t])=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="ic_${k}" style="width:auto" ${cfg(r)[k]?'checked':''}> ${t}</label>`).join('')}
         <div class="row" style="margin-top:14px"><button class="primary" style="flex:1" onclick="saveInteraction()">保存互动节奏</button></div></section>
+      <section><h3>聊天记录</h3><label>自动清理早于指定时间的聊天</label><select id="historyDays">${[[0,'永不自动清理'],[7,'保留最近 7 天'],[30,'保留最近 30 天'],[90,'保留最近 90 天']].map(([v,t])=>`<option value="${v}" ${S.app.historyDays===v?'selected':''}>${t}</option>`).join('')}</select>
+      <p class="sub">默认保留全部记录。旧记录没有日期时，从升级当天开始计时。清理只影响聊天，不影响信件、日记。</p>
+      <button class="primary" style="width:100%" onclick="saveHistorySettings()">保存保留策略</button></section>
+      <section><h3>随机日记与来信 · ${esc(r.name)}</h3>${writingSettingsHTML(r)}</section>
       <section><h3>备份</h3>
         <div class="row"><button class="primary" style="flex:1" onclick="backup()">导出备份</button></div>
         <label>导入备份（会覆盖当前全部数据）</label><input type="file" accept=".json,application/json" onchange="restore(this)">
@@ -517,7 +563,7 @@ async function drain(r){
       if(!S.roles.includes(r))break;
       if(job.kind==='answer'){
         if(job.pro&&(!online()||R()!==r))break;
-        r.chat.push(job.msg); save(); refreshChat(r);
+        addChat(r,job.msg); save(); refreshChat(r);
       }else{
         for(let i=0;i<job.items.length;i++){
           if(i)await sleep(rand(c.gapMin,c.gapMax)*1000);
@@ -526,7 +572,7 @@ async function drain(r){
           const msg=it.kind==='emoji'?{me:false,emoji:it.e,time:hhmm()}
             :it.kind==='sticker'?{me:false,img:it.src,time:hhmm()}
             :{me:false,text:it.text,time:hhmm()};
-          r.chat.push(msg); save(); refreshChat(r);
+          addChat(r,msg); save(); refreshChat(r);
         }
       }
       idleSince=Date.now();
@@ -557,13 +603,13 @@ function replyText(r,text){
 function send(){
   if(!draft.trim())return;
   const r=R(), keep=document.activeElement&&document.activeElement.id==='msg';
-  r.chat.push({me:true,text:draft,time:hhmm()}); draft='';
+  addChat(r,{me:true,text:draft,time:hhmm()}); draft='';
   save(); render(); replyText(r);
   if(keep)requestAnimationFrame(()=>{const i=$('msg');if(i){i.focus({preventScroll:true});fitViewport()}});
 }
 function sendSticker(i){
   const r=R(); if(!S.stickers[i])return;
-  r.chat.push({me:true,img:S.stickers[i],time:hhmm()}); panel=''; save(); render(); replyText(r);
+  addChat(r,{me:true,img:S.stickers[i],time:hhmm()}); panel=''; save(); render(); replyText(r);
 }
 async function readImage(file,max=1600){
   if(!file||!file.type.startsWith('image/')||file.type==='image/svg+xml')throw Error('请选择常见的图片格式（JPG、PNG、WebP 等）');
@@ -582,7 +628,7 @@ async function choosePhoto(el){
 function viewPhoto(src){photoOpen=src;render()}
 function closePhoto(){photoOpen=null;photoDraft=null;render()}
 function sendPhoto(){if(!photoDraft)return;const {r,src}=photoDraft;photoDraft=null;if(!S.roles.includes(r))return;
-  r.chat.push({me:true,type:'image',img:src,time:hhmm()});panel='';save();render();replyText(r);
+  addChat(r,{me:true,type:'image',img:src,time:hhmm()});panel='';save();render();replyText(r);
 }
 function photoHTML(){
   const src=photoDraft?.src||photoOpen;if(!src)return '';
@@ -619,7 +665,7 @@ function sendQuestion(){
   if(opts.length<2)return toast('至少两个选项');
   const r=R();
   const msg={type:'question',me:true,q,opts,mode:qDraft.mode,time:hhmm()};
-  r.chat.push(msg); sheet=''; save(); render();
+  addChat(r,msg); sheet=''; save(); render();
   // 生成对方的回答卡
   const c=cfg(r);
   const picks=[];
@@ -686,7 +732,7 @@ function ringIn(force=false,mode='voice',r=R()){
 function answerCall(){if(call.st==='ringing')connectCall()}
 function rejectCall(){if(call.st==='ringing')endCall('已拒绝')}
 function endCall(rec){clearTimeout(call.ring);stopRing();const r=call.role;
- if(r&&S.roles.includes(r)){r.chat.push({type:'call',mode:call.mode,dir:call.dir,rec,time:hhmm()});save()}
+ if(r&&S.roles.includes(r)){addChat(r,{type:'call',mode:call.mode,dir:call.dir,rec,time:hhmm()});save()}
  call.st='idle';call.min=false;call.t0=0;call.line='';call.ring=null;call.role=null;lastCallAt=Date.now();nextCallCheck=lastCallAt+60000;render();
 }
 function hangup(){if(call.st==='idle')return;endCall(call.st==='active'?'通话时长 '+fmt(callDur()):call.st==='ringing'?'已拒绝':'已取消')}
@@ -745,7 +791,7 @@ function toggleFocus(){
   if(f.on){f.on=false;f.since=0;toast('已退出专注陪伴');}
   else{f.on=true;f.kind=f.kind||'study';f.since=Date.now();toast('进入专注陪伴 · 对方不会主动打扰');
     const r=R(),t=pick(lines(r.focus||'好，我陪你'));
-    if(t){r.chat.push({me:false,text:t,time:hhmm()});save()}}
+    if(t){addChat(r,{me:false,text:t,time:hhmm()});save()}}
   save();render();
   if(page==='chat')refreshChat(R());
 }
@@ -770,7 +816,7 @@ function focusBar(){
 /* ============ 其它页面动作 ============ */
 function togglePanel(p){panel=panel===p?'':p;render()}
 function switchRole(i){S.active=i;idleSince=Date.now();proactiveSent=false;save();render()}
-function addRole(){S.roles.push(newRole('新角色'));S.active=S.roles.length-1;save();go('roles')}
+function addRole(){const r=newRole('新角色');r.nextDiaryAt=r.nextLetterAt=Date.now()+r.writing.interval*60000;S.roles.push(r);S.active=S.roles.length-1;save();go('roles')}
 function delRole(i){
   if(S.roles.length<2)return;
   if(!confirm('删除角色「'+S.roles[i].name+'」和它的全部记录？'))return;
@@ -782,36 +828,56 @@ function savePool(){
   ['pool','proactive','answers','call','focus','diary','letters','comments','caught'].forEach(k=>{const el=$('p_'+k);if(el)r[k]=el.value});
   save();toast('卡池已保存');render();
 }
+function myDiaryHTML(r){return r.journals.length?r.journals.map(j=>`<section><small>${esc(j.time)}</small><pre>${esc(j.text)}</pre>${j.comment?`<div class="qnote">角色留言：${esc(j.comment)}</div>`:''}</section>`).join(''):'<p class="sub">还没有日记，写一篇试试</p>'}
+function roleDiaryHTML(r){return r.roleDiaries.length?r.roleDiaries.map((j,i)=>`<section style="margin:8px 0"><div class="row"><small style="flex:1">${esc(j.time)}</small><span class="chip">${j.open?'已读':'新日记'}</span></div>${j.open?`<pre>${esc(j.text)}</pre>`:`<button class="primary" style="margin-top:8px;width:100%" onclick="openRoleDiary(${i})">悄悄翻开</button>`}</section>`).join(''):'<p class="sub">暂时没有新的角色日记。角色会在随机时间写下新的内容。</p>'}
+function mailHTML(r){return r.mail.length?r.mail.map((m,i)=>`<section><div class="row"><span class="chip">${m.me?'寄出':m.open?'收到':'新来信'}</span><small style="flex:1">${esc(m.time)}</small></div><h3 style="margin-top:8px">${esc(m.subject)}</h3>${m.me||m.open?`<pre>${esc(m.text)}</pre>`:`<button class="primary" style="margin-top:6px" onclick="openMail(${i})">💌 拆开信封</button>`}</section>`).join(''):'<p class="sub">信箱暂时是空的。</p>'}
+function updateWritingLists(r){if(R()!==r)return;const a=$('myDiaryList'),b=$('roleDiaryList'),c=$('mailList');if(a)a.innerHTML=myDiaryHTML(r);if(b)b.innerHTML=roleDiaryHTML(r);if(c)c.innerHTML=mailHTML(r)}
+function composeWriting(pool,min,max){const cards=[...new Set(lines(pool))];if(!cards.length)return '';
+ for(let i=cards.length-1;i>0;i--){const j=rand(0,i);[cards[i],cards[j]]=[cards[j],cards[i]]}
+ const n=Math.min(cards.length,rand(min,max)),out=[];let para=[];
+ for(const raw of cards.slice(0,n)){const t=raw.trim();if(!t)continue;para.push(/[。！？…!?；;”’」』)]$/.test(t)?t:t+'。');if(para.length>=3){out.push(para.join(''));para=[]}}
+ if(para.length)out.push(para.join(''));return out.join('\n\n');
+}
 function saveJournal(){
-  const t=($('journal').value||'').trim(); if(!t)return;
-  R().journals.unshift({text:t,time:nowStr(),comment:Math.random()*100<S.app.replyChance?pick(lines(R().comments)):''});
-  save();render();
+ const t=($('journal').value||'').trim();if(!t)return;
+ const r=R();r.journals.unshift(tag({text:t,time:nowStr(),comment:Math.random()*100<S.app.replyChance?pick(lines(r.comments)):''}));save();$('journal').value='';updateWritingLists(r);
 }
-function peekDiary(){
-  const r=R();
-  if(Math.random()*100<S.app.chance){
-    peek='被发现了！\n'+(pick(lines(r.caught))||'…');
-    r.chat.push({me:false,text:peek,time:hhmm()});save();
-  }else peek=pick(lines(r.diary))||'还没有日记';
-  render();
-}
+function addRoleDiary(r){const w=r.writing,text=composeWriting(r.diary,w.diaryMin,w.diaryMax);if(!text)return false;r.roleDiaries.unshift(tag({text,time:nowStr(),open:false}));return true}
+function openRoleDiary(i){const r=R(),j=r.roleDiaries[i];if(!j)return;if(!j.open){j.open=true;
+ if(Math.random()*100<S.app.chance){const t=pick(lines(r.caught));if(t)addChat(r,{me:false,text:t,time:hhmm()});toast('被角色发现啦！')}
+ save()}updateWritingLists(r)}
 function sendLetter(){
-  const r=R(),text=($('letter').value||'').trim(); if(!text)return toast('正文还没写');
-  r.mail.unshift({me:true,subject:($('subject').value||'').trim()||'一封信',text,time:nowStr(),open:true});
-  if(Math.random()*100<S.app.replyChance)addLetter(r);
-  save();render();
+ const r=R(),text=($('letter').value||'').trim();if(!text)return toast('正文还没写');
+ r.mail.unshift(tag({me:true,subject:($('subject').value||'').trim()||'一封信',text,time:nowStr(),open:true}));
+ // 回信与主动来信分别判定；回信只在寄信操作时发生。
+ if(Math.random()*100<S.app.replyChance)addLetter(r);
+ save();$('subject').value='';$('letter').value='';updateWritingLists(r);toast('信件已寄出');
 }
-function addLetter(r){
-  const text=pick(lines(r.letters)); if(!text)return false;
-  r.mail.unshift({me:false,subject:'给你的信',text,time:nowStr(),open:false}); return true;
+function addLetter(r){const w=r.writing,text=composeWriting(r.letters,w.letterMin,w.letterMax);if(!text)return false;
+ r.mail.unshift(tag({me:false,subject:'给你的信',text,time:nowStr(),open:false}));return true}
+function receiveLetter(){updateWritingLists(R());toast(R().mail.some(m=>!m.me&&!m.open)?'有未拆开的来信':'暂时没有新来信')}
+function openMail(i){const r=R(),m=r.mail[i];if(!m||m.open)return;m.open=true;save();updateWritingLists(r)}
+function writingSettingsHTML(r){const w=r.writing;return `<p class="sub">按间隔独立随机判定一次；查看不产生内容。卡池不足时使用实际可用的不同字卡。</p>
+ ${[['diaryChance','主动写日记概率（%）',0,100],['letterChance','主动来信概率（%）',0,100],['interval','随机判定间隔（分钟）',1,1440],['diaryMin','日记最少字卡数',1,30],['diaryMax','日记最多字卡数',1,30],['letterMin','来信最少字卡数',1,30],['letterMax','来信最多字卡数',1,30]].map(([k,t,min,max])=>`<label>${t}</label><input id="wr_${k}" type="number" min="${min}" max="${max}" value="${w[k]}">`).join('')}
+ <button class="primary" style="width:100%;margin-top:12px" onclick="saveWritingSettings()">保存随机写作设置</button>`}
+function saveWritingSettings(){const r=R(),w={...r.writing};for(const [k,min,max] of [['diaryChance',0,100],['letterChance',0,100],['interval',1,1440],['diaryMin',1,30],['diaryMax',1,30],['letterMin',1,30],['letterMax',1,30]])w[k]=Math.max(min,Math.min(max,Math.round(+$('wr_'+k).value||0)));
+ if(w.diaryMin>w.diaryMax||w.letterMin>w.letterMax)return toast('最小字卡数不能大于最大字卡数');
+ r.writing=w;r.nextDiaryAt=r.nextLetterAt=Date.now()+w.interval*60000;save();toast('随机写作设置已保存');
 }
-function receiveLetter(){const ok=addLetter(R());save();render();if(!ok)toast('暂时没有新信件')}
-function openMail(i){R().mail[i].open=true;save();render()}
+function saveHistorySettings(){const days=+$('historyDays').value;if(days&&days!==S.app.historyDays&&!confirm('将自动清理超过 '+days+' 天的聊天记录，建议先导出备份。确定开启？')){$('historyDays').value=S.app.historyDays;return}
+ S.app.historyDays=days;pruneHistory(S);save();toast('保留策略已保存');
+}
+function writingTick(now=Date.now()){if(!ready||document.hidden||S.app.focus.on)return;
+ let changed=false;for(const r of S.roles){const w=r.writing;
+ if(now>=r.nextDiaryAt){r.nextDiaryAt=now+w.interval*60000;changed=true;if(Math.random()*100<w.diaryChance)addRoleDiary(r)}
+ if(now>=r.nextLetterAt){r.nextLetterAt=now+w.interval*60000;changed=true;if(Math.random()*100<w.letterChance)addLetter(r)}
+ }if(changed){save();updateWritingLists(R())}
+}
 function gift(i){
   const r=R(),note=($('giftNote').value||'').trim();
   const reply=Math.random()*100<S.app.replyChance?pick(lines(r.comments)):'';
   r.gifts.unshift({me:true,gift:GIFTS[i],note,reply,time:nowStr()});
-  if(reply)r.chat.push({me:false,text:reply,time:hhmm()});
+  if(reply)addChat(r,{me:false,text:reply,time:hhmm()});
   save();render();
 }
 function receiveGift(){
@@ -876,15 +942,17 @@ async function restore(el){
     const x=JSON.parse(await el.files[0].text());
     if(!Array.isArray(x.roles)||!x.roles.length||!x.roles.every(r=>['chat','journals','mail','gifts'].every(k=>Array.isArray(r[k]))))throw 0;
     if(!confirm('会覆盖当前全部数据，继续？'))return;
-    if(callActive())hangup();S=normalize(x);save();go('home');toast('已恢复备份');
+    if(callActive())hangup();resetting=true;cleanJournal(pendingJournal());S=normalize(x);save({replace:true});resetting=false;go('home');toast('已恢复备份');
   }catch(e){toast('备份文件无效')}
 }
 
 /* ============ 主动消息 ============ */
-document.addEventListener('visibilitychange',()=>{idleSince=Date.now();proactiveSent=false});
+document.addEventListener('visibilitychange',()=>{idleSince=Date.now();proactiveSent=false;if(document.hidden)save();else reconcile()});
+window.addEventListener('pagehide',()=>save());
 setInterval(()=>{
+  if(!ready||document.hidden)return;
   const r=R(),c=cfg(r),q=wstate(r);
-  if(document.hidden)return;
+  const tick=Date.now();writingTick(tick);if(tick-lastPrune>60000){lastPrune=tick;if(pruneHistory(S)){save();refreshChat(r)}}
   if(S.app.focus.on)return;                       /* 专注陪伴：绝不主动打扰 */
   if(call.st!=='idle')return;
   /* 独立的主动来电：队列清空、无弹层、冷却后按分钟判定 */
@@ -923,8 +991,14 @@ setInterval(()=>{
 },1000);
 
 /* ============ 启动 ============ */
-(async()=>{try{db=await openDB();const stored=await readDB();if(stored)S=normalize(stored);else save()}catch(e){db=null}
-try{render()}catch(e){$('app').textContent='启动失败：'+e.message}})();
+(async()=>{try{db=await openDB();let stored=await readDB();if(!stored){
+  try{const old=await openDB('zcqy-planet-v2');stored=await readDB(old);old.close()}catch(e){}
+ }
+ if(stored)S=mergeState(stored,normalize(stored));
+ }catch(e){db=null}
+ S=normalize(S);applyJournal(S);pruneHistory(S);ready=true;save();
+ try{render()}catch(e){$('app').textContent='启动失败：'+e.message}
+})();
 </script>
 </body>
 </html>
