@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>zcqy · 字卡版</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;overflow:hidden}
+body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:none;background:#e8e2f1;
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",system-ui,sans-serif;color:#3b3346}
+#app{position:absolute;left:0;right:0;top:var(--vt,0px);margin:0 auto;max-width:480px;height:var(--vh,100dvh);
+  display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#app[data-theme="lavender"]{--bg:linear-gradient(165deg,#fcf8ff 0%,#efe6fa 55%,#e3d8f2 100%);--ink:#3a3244;--sub:#8a7f96;--card:#ffffffd9;--card-solid:#fff;--line:#e8dff3;--accent:#7d63a8;--accent-soft:#efe6fa;--optbg:#f6f1fc;--in:#ffffff;--me:linear-gradient(135deg,#b79ed6,#846bb0);--me-ink:#fff;--edge:#d9cdea}
+#app[data-theme="cream"]{--bg:linear-gradient(165deg,#fffaf0,#f6e9d8 60%,#eeddc7);--ink:#443a2f;--sub:#8f8071;--card:#fffdf8d9;--card-solid:#fffdf8;--line:#eee0cd;--accent:#b07f4a;--accent-soft:#f7ecdc;--optbg:#fbf3e6;--in:#fffdf8;--me:linear-gradient(135deg,#e0b285,#c28f57);--me-ink:#fff;--edge:#e6d7c0}
+#app[data-theme="blue"]{--bg:linear-gradient(165deg,#f2f9ff,#e0edfa 60%,#cfdff2);--ink:#2c3a48;--sub:#78889a;--card:#ffffffd9;--card-solid:#fff;--line:#dce8f5;--accent:#4e7ba6;--accent-soft:#e6f0fa;--optbg:#f1f7fd;--in:#fff;--me:linear-gradient(135deg,#8fb6d8,#5b87b3);--me-ink:#fff;--edge:#ccdcec}
+#app[data-theme="dark"]{--bg:linear-gradient(165deg,#232028,#1b1820 60%,#151219);--ink:#ece7f2;--sub:#9b91a8;--card:#332e3c;--card-solid:#332e3c;--line:#413a4c;--accent:#c0a6e0;--accent-soft:#3b3446;--optbg:#2c2734;--in:#37313f;--me:linear-gradient(135deg,#7d68a6,#5b4a80);--me-ink:#fff;--edge:#4a4356}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 4px;font-size:12px;color:var(--sub);flex-shrink:0;letter-spacing:.5px}
+main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:2px 14px 12px}
+.scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 2px 8px;scroll-behavior:smooth}
+.scroll::-webkit-scrollbar{width:0}
+h1{font-size:23px;margin:10px 2px 2px;letter-spacing:.5px}
+h2{font-size:19px;margin:0}
+h3{font-size:15px;margin:0 0 8px;color:var(--ink)}
+p{margin:0 0 8px}
+small{color:var(--sub);font-size:12px}
+button{font:inherit;border:0;background:var(--card);color:var(--ink);border-radius:14px;padding:11px 14px;cursor:pointer;transition:transform .12s ease,filter .15s ease}
+button:active{transform:scale(.97)}
+button.primary{background:var(--accent);color:#fff;font-weight:600}
+button.ghost{background:transparent;border:1px solid var(--line)}
+input,textarea,select{font:inherit;font-size:16px;width:100%;border:1px solid var(--line);border-radius:13px;padding:11px 12px;background:var(--card-solid);color:var(--ink);outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:88px;resize:vertical;line-height:1.55}
+label{display:block;margin:14px 0 6px;font-size:13px;color:var(--sub)}
+.sub{font-size:12.5px;color:var(--sub);margin:2px 2px 12px}
+/* 首页 */
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 8px;margin:16px 0 6px;text-align:center}
+.app{background:none;padding:0;border-radius:0}
+.app b{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 7px;background:var(--card);border-radius:20px;font-size:27px;box-shadow:0 8px 18px #6a55901a;border:1px solid var(--line)}
+.app span{font-size:12px;color:var(--ink)}
+.dock{display:flex;justify-content:space-around;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:10px;margin-top:10px;flex-shrink:0}
+.dock button{background:none;font-size:23px;padding:6px 14px;border-radius:16px}
+.dock button.on{background:var(--accent-soft)}
+.homebar{height:5px;width:112px;background:var(--sub);opacity:.45;border-radius:6px;margin:6px auto 8px;cursor:pointer;flex-shrink:0}
+/* 卡片/区块 */
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:15px;margin:10px 0;overflow-wrap:anywhere;box-shadow:0 6px 16px #6a559012}
+.nav{display:flex;align-items:center;gap:10px;margin:8px 0 6px;flex-shrink:0}
+.nav button{width:38px;height:38px;padding:0;font-size:19px;border-radius:13px;background:var(--card);border:1px solid var(--line);flex:0 0 auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+/* 聊天 */
+#msgList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 2px 4px}
+#msgList::-webkit-scrollbar{width:0}
+.line{display:flex;margin:9px 0;animation:pop .22s ease}
+.line.mine{justify-content:flex-end}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.bubble{max-width:80%;padding:11px 13px;border-radius:18px 18px 18px 6px;background:var(--in);white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 4px 12px #6a55900f;border:1px solid var(--line);font-size:14.5px}
+.mine .bubble{background:var(--me);color:var(--me-ink);border:0;border-radius:18px 18px 6px 18px}
+.bubble img,.sticker{max-width:130px;max-height:130px;object-fit:contain;border-radius:12px;display:block}
+.typing{display:flex;gap:4px;align-items:center;padding:12px 14px;background:var(--in);border:1px solid var(--line);border-radius:18px 18px 18px 6px;width:fit-content;margin:9px 0}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--sub);animation:bl 1.1s infinite}
+.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}
+@keyframes bl{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:.9;transform:translateY(-3px)}}
+/* 提问卡 */
+.qcard{width:100%;max-width:92%;border-radius:20px;padding:14px;background:var(--card-solid);border:1px solid var(--line);
+  box-shadow:0 10px 26px #6a55901c;position:relative;overflow:hidden}
+.mine .qcard{border-color:color-mix(in srgb,var(--accent) 40%,transparent);background:linear-gradient(180deg,var(--accent-soft),var(--card-solid) 46%)}
+.qcard::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:20px;box-shadow:inset 0 1px 0 #ffffff80}
+.qhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.qcard h4{font-size:15.5px;margin:10px 0 11px;line-height:1.42;font-weight:600}
+.optlist{display:flex;flex-direction:column;gap:6px}
+.opt{display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:13px;background:var(--optbg);font-size:14px;border:1px solid transparent}
+.opt .k{width:21px;height:21px;flex:0 0 auto;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--card-solid);color:var(--accent);border:1px solid var(--line)}
+.opt.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;box-shadow:0 6px 14px #6a55902e}
+.opt.on .k{background:#ffffff2e;color:#fff;border-color:transparent}
+.qmeta{margin-top:11px;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub)}
+.qnote{margin-top:9px;padding:8px 10px;border-radius:12px;background:var(--optbg);font-size:13.5px;color:var(--ink);border-left:3px solid var(--accent)}
+/* 输入区 */
+.composer{flex-shrink:0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:8px;margin-top:6px;box-shadow:0 8px 20px #6a559018;max-height:52%;overflow-y:auto}
+.crow{display:flex;gap:7px;align-items:center}
+.crow input{flex:1;min-width:0;border-radius:14px;padding:10px 12px}
+.crow .send{flex:0 0 auto;background:var(--accent);color:#fff;font-weight:600;border-radius:14px;padding:10px 15px}
+.tools{display:flex;gap:6px;margin-top:7px}
+.tools button{flex:1;background:var(--optbg);font-size:12.5px;padding:9px 4px;border-radius:12px;color:var(--ink)}
+.tools .qbtn{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.panel{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.emoji{font-size:22px;padding:6px 8px;background:none}
+.emojis{display:flex;flex-wrap:wrap;gap:2px}
+#app.kb .tools,#app.kb .panel{display:none}
+/* 底部弹层 */
+.sheetwrap{position:absolute;inset:0;background:#20182c4d;backdrop-filter:blur(2px);display:flex;align-items:flex-end;z-index:20;animation:fade .18s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet{width:100%;background:var(--card-solid);border-radius:24px 24px 0 0;padding:16px 16px 20px;max-height:88%;overflow-y:auto;animation:up .24s cubic-bezier(.2,.8,.3,1);border-top:1px solid var(--line)}
+@keyframes up{from{transform:translateY(22px)}to{transform:none}}
+.sheet .grip{width:42px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+.sheet h3{font-size:17px;margin-bottom:4px}
+.optrow{display:flex;gap:7px;align-items:center;margin:7px 0}
+.optrow .idx{width:22px;flex:0 0 auto;text-align:center;font-size:12px;font-weight:700;color:var(--accent)}
+.optrow .del{background:var(--optbg);padding:8px 11px;border-radius:12px;color:var(--sub);font-size:15px;flex:0 0 auto}
+.seg{display:flex;background:var(--optbg);border-radius:13px;padding:3px;margin-top:6px}
+.seg button{flex:1;background:none;padding:8px;border-radius:11px;font-size:13.5px;color:var(--sub)}
+.seg button.on{background:var(--card-solid);color:var(--ink);font-weight:600;box-shadow:0 2px 8px #6a559014}
+.sheetacts{display:flex;gap:8px;margin-top:14px}
+.sheetacts button{flex:1;padding:13px}
+/* 其它 */
+.avatar{width:44px;height:44px;border-radius:14px;object-fit:cover;background:var(--optbg);display:grid;place-items:center;font-size:20px}
+.giftgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.giftgrid button{background:var(--optbg);font-size:13px;padding:10px 4px;border-radius:13px}
+pre{white-space:pre-wrap;font:inherit;margin:6px 0;font-size:14px}
+.clock{font-size:66px;font-weight:200;letter-spacing:-2px;text-align:center;margin-top:0}
+.lock{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:0 20px}
+.muted{font-size:11.5px;color:var(--sub);text-align:center;margin-top:8px}
+.danger{color:#b4586c}
+hr{border:0;border-top:1px dashed var(--line);margin:14px 0}
+/* ===== 模拟通话 ===== */
+.callview{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;color:#fff;
+  background:radial-gradient(120% 80% at 50% 0%,#4c4166,#241f31 58%,#161320);animation:fade .2s ease;
+  padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 18px)}
+.calltop{width:100%;display:flex;justify-content:space-between;font-size:12px;color:#ffffffa8;letter-spacing:.6px}
+.callmid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;min-height:0}
+.avwrap{position:relative;width:116px;height:116px;display:grid;place-items:center;margin-bottom:4px}
+.avwrap::before,.avwrap::after{content:"";position:absolute;inset:0;border-radius:40px;border:1px solid #ffffff3d;animation:ring 2.6s ease-out infinite}
+.avwrap::after{animation-delay:1.3s}
+@keyframes ring{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.5);opacity:0}}
+.avbig{width:116px;height:116px;border-radius:40px;background:#ffffff1f;object-fit:cover;display:grid;place-items:center;font-size:50px;overflow:hidden}
+.avbig img{width:100%;height:100%;object-fit:cover}
+.callname{font-size:21px;margin:0;font-weight:600}
+.callstatus{font-size:13.5px;color:#ffffffbf;letter-spacing:.4px;min-height:20px}
+.callsub{max-width:82%;font-size:14px;color:#ffffffe6;background:#ffffff1c;padding:8px 14px;border-radius:14px;opacity:0;transition:opacity .35s;min-height:34px;display:flex;align-items:center;justify-content:center}
+.callsub.on{opacity:1}
+.callbtns{width:100%;max-width:330px;display:flex;flex-direction:column;gap:20px;padding-bottom:4px}
+.callrow{display:flex;justify-content:space-around;align-items:center}
+.cbtn{background:#ffffff1c;color:#fff;width:72px;height:72px;border-radius:25px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:20px}
+.cbtn span{font-size:10.5px;color:#ffffffb0}
+.cbtn.on{background:#ffffff45}
+.cend,.cans{width:72px;height:72px;border-radius:25px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:20px;color:#fff}
+.cend{background:#e0576a}
+.cans{background:#3fbb76}
+.cend span,.cans span{font-size:10.5px}
+.calldock{position:absolute;z-index:70;display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:18px;
+  background:#2c2438f2;color:#fff;box-shadow:0 12px 26px #0000004d;touch-action:none;user-select:none;max-width:196px}
+.calldock .mini-av{width:30px;height:30px;border-radius:11px;background:#ffffff26;display:grid;place-items:center;font-size:15px;overflow:hidden;flex:0 0 auto}
+.calldock .mini-av img{width:100%;height:100%;object-fit:cover}
+.calldock .mini-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.calldock .mini-txt b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72px}
+.calldock .mini-txt small{font-size:10.5px;color:#ffffffb8}
+.calldock .mini-x{background:#ffffff22;color:#fff;border-radius:9px;padding:5px 7px;font-size:11px}
+/* 通话记录 & 表情气泡 */
+.callrec{display:flex;justify-content:center;margin:9px 0}
+.callrec span{background:var(--card);border:1px solid var(--line);padding:4px 11px;border-radius:999px;font-size:11.5px;color:var(--sub)}
+.bubble.emobub{background:transparent!important;border:0!important;box-shadow:none!important;font-size:34px;line-height:1.1;padding:0 4px}
+/* 专注陪伴 */
+.focusbar{display:flex;align-items:center;gap:7px;background:var(--accent-soft);border:1px solid var(--line);border-radius:14px;
+  padding:7px 10px;margin:4px 2px 6px;font-size:12px;color:var(--accent);flex-shrink:0}
+.focusbar b{font-size:12px;font-weight:600}
+.focusbar .fk{display:flex;gap:4px;margin-left:auto}
+.focusbar .fk button{padding:4px 8px;font-size:11px;border-radius:9px;background:var(--card);color:var(--ink)}
+.focusbar .fk button.on{background:var(--accent);color:#fff}
+
+/* 通讯 2.0 */
+.nav h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav{gap:7px}.nav button{width:34px}
+.photo-bubble{padding:4px!important;max-width:84%}
+.photo-bubble img{max-width:min(220px,100%);max-height:260px;cursor:zoom-in}
+.photo-preview{position:absolute;inset:0;z-index:80;background:#211b2aee;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:14px;color:white}
+.photo-preview img{max-width:100%;max-height:75%;object-fit:contain;border-radius:15px}
+.photo-preview button{background:#ffffff26;color:#fff}
+.photo-preview .primary{background:#8570aa}
+.media-settings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.media-setting{min-width:0;background:var(--optbg);padding:10px;border-radius:14px}
+.media-setting label{margin:0 0 7px}.media-setting img{width:100%;height:85px;object-fit:cover;border-radius:10px}
+.media-setting input{font-size:12px;padding:5px;max-width:100%}
+.media-setting button{font-size:12px;padding:7px;margin-top:6px;width:100%}
+.callview{isolation:isolate;overflow:hidden}
+.callbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.callview::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#1714219c,#17142120 48%,#171421b8)}
+.callview.video{background:linear-gradient(155deg,#29263b,#4c4059 55%,#20222d)}
+.callview.video .callmid{justify-content:flex-start;padding-top:9vh;width:100%}
+.callview.video .callname{font-size:28px}
+.callview.video .callsub{margin-top:auto;margin-bottom:14px}
+.callview.video .avwrap{width:70px;height:70px}
+.callview.video .avbig{width:70px;height:70px;border-radius:24px;font-size:30px}
+.callview.video .avwrap::before,.callview.video .avwrap::after{border-radius:24px}
+.callview.video .callrow{gap:12px}
+.callview .cans,.callview .cend{border-radius:22px;min-width:76px}
+.callview .cbtn{border-radius:20px}
+.callview .cbtn:focus-visible,.callview .cans:focus-visible,.callview .cend:focus-visible{outline:2px solid white}
+.callview .camera-off{position:absolute;inset:0;z-index:-1;background:#211c2b}
+</style>
+</head>
+<body>
+<div id="app" data-theme="lavender"></div>
+<script>
+"use strict";
+/* ============ 基础工具 ============ */
+const $=id=>document.getElementById(id);
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lines=x=>String(x||'').split(/\n/).map(s=>s.trim()).filter(Boolean);
+const pick=a=>a.length?a[Math.floor(Math.random()*a.length)]:'';
+const rand=(a,b)=>{a=+a;b=+b;if(b<a)[a,b]=[b,a];return a+Math.floor(Math.random()*(b-a+1))};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const hhmm=()=>new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+const nowStr=()=>new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+const KEYS='ABCDEF';
+
+/* ============ 数据 ============ */
+const EMOJIS=['😀','😄','🥺','🥰','😚','😭','😴','🤔','😅','😌','🙈','🫶','❤️','✨','🌷','🐱','🌙','☕','🍜','🎧','📚','💤'];
+const GIFTS=['🌷 郁金香','💐 花束','🍱 便当','🍜 热汤面','🍰 蛋糕','☕ 咖啡','🧋 奶茶','🧸 小熊','📚 一本书','🎁 礼盒','🧣 围巾','🍎 水果'];
+const DEFAULT_CFG={min:3,max:7,countMin:1,countMax:2,gapMin:1,gapMax:3,idle:6,active:true,repeat:true,typing:true,proMin:1,proMax:2};
+function newRole(name){
+  return {id:uid(),name:name||'我的角色',avatar:'',callMedia:{},
+    pool:'在\n想你\n好呀\n抱抱\n晚安\n陪你\n嗯嗯',
+    proactive:'在吗\n想你了\n记得吃饭',
+    answers:'听你的\n都可以呀\n那就这个吧\n好啊\n我也正想说\n你想的真周到',
+    call:'喂，听得到吗\n我在呢\n今天过得怎么样\n好想听听你的声音\n你忙你的，我陪着你\n别熬夜啦',
+    focus:'好，我陪你\n安静忙吧，我在\n需要我就叫我',
+    diary:'今天路过花店，想起了你。\n今天也要好好吃饭呀。',
+    letters:'今天想给你写一封信，希望你过得开心。\n记得照顾好自己。',
+    comments:'辛苦啦\n抱抱你\n早点休息',
+    caught:'被我发现了吧。\n怎么偷偷看日记呀？',
+    cfg:{...DEFAULT_CFG},chat:[],journals:[],mail:[],gifts:[]};
+}
+const CALL_DEFAULT={enabled:true,voice:20,video:10,interval:10,sound:true};
+const DEF={app:{calls:{...CALL_DEFAULT},name:'zcqy',theme:'lavender',wall:'',chance:20,replyChance:75,emojiChance:35,focus:{on:false,kind:'study',since:0}},stickers:[],active:0,roles:[newRole('我的角色')]};
+let S=load();
+function load(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(KEYS));
+    return normalize(raw);
+  }catch(e){return fresh()}
+}
+function normalize(raw){
+  try{
+    if(!raw||!Array.isArray(raw.roles)||!raw.roles.length)return fresh();
+    raw.app={...DEF.app,...(raw.app||{})};
+    raw.app.calls={...CALL_DEFAULT,...(raw.app.calls||{})};
+    raw.app.calls.voice=clampPct(raw.app.calls.voice);raw.app.calls.video=Math.min(100-raw.app.calls.voice,clampPct(raw.app.calls.video));
+    raw.app.calls.interval=Math.max(1,Math.min(180,+raw.app.calls.interval||10));
+    if(raw.app.name==='小小星球'||!raw.app.name)raw.app.name='zcqy';
+    if(typeof raw.app.emojiChance!=='number')raw.app.emojiChance=35;
+    if(!raw.app.focus||typeof raw.app.focus!=='object')raw.app.focus={on:false,kind:'study',since:0};
+    raw.stickers=Array.isArray(raw.stickers)?raw.stickers:[];
+    raw.roles.forEach(r=>{r.callMedia=r.callMedia||{};r.cfg={...DEFAULT_CFG,...(r.cfg||{})};['chat','journals','mail','gifts'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[]})});
+    raw.active=Math.min(Math.max(0,raw.active|0),raw.roles.length-1);
+    return raw;
+  }catch(e){return fresh()}
+}
+function fresh(){return JSON.parse(JSON.stringify(DEF))}
+function clampPct(v){return Math.max(0,Math.min(100,Math.round(+v||0)))}
+let db=null;
+function openDB(){return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('zcqy-planet-v2',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('state');
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('locked'));
+})}
+function readDB(){return new Promise((resolve,reject)=>{
+  const req=db.transaction('state').objectStore('state').get('main');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+})}
+function save(){
+  if(db){try{const tx=db.transaction('state','readwrite');tx.objectStore('state').put(S,'main');tx.onabort=()=>toast('保存失败，请立即导出备份');return true}catch(e){toast('保存失败，请立即导出备份');return false}}
+  try{localStorage.setItem(KEYS,JSON.stringify(S));return true}catch(e){toast('本地空间不足，请导出备份');return false}
+}
+const R=()=>S.roles[S.active];
+const cfg=r=>r.cfg||DEFAULT_CFG;
+
+/* ============ 视口（含键盘修复） ============ */
+function fitViewport(){
+  const vv=window.visualViewport,d=document.documentElement;
+  const h=vv?vv.height:window.innerHeight,t=vv?Math.max(0,vv.offsetTop):0;
+  d.style.setProperty('--vh',Math.round(h)+'px');
+  d.style.setProperty('--vt',Math.round(t)+'px');
+  const kb=window.innerHeight-h>120;
+  $('app').classList.toggle('kb',kb);
+  const list=$('msgList'); if(list) list.scrollTop=list.scrollHeight;
+}
+(function bindViewport(){
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',fitViewport);window.visualViewport.addEventListener('scroll',fitViewport)}
+  window.addEventListener('resize',fitViewport);
+  window.addEventListener('orientationchange',()=>setTimeout(fitViewport,300));
+  fitViewport();
+})();
+
+/* ============ 全局状态 ============ */
+let page='lock',panel='',draft='',peek='',sheet='',qDraft={q:'',opts:['',''],mode:'single',note:''};
+let idleSince=Date.now(),proactiveSent=false;
+let photoDraft=null,photoOpen=null;
+
+function go(p){const sc=$('app').querySelector('.scroll');if(sc)sc.scrollTop=0;page=p;panel='';peek='';sheet='';render()}
+function toast(t){
+  const el=document.createElement('div');
+  el.textContent=t;
+  el.style.cssText='position:absolute;left:50%;bottom:78px;transform:translateX(-50%);background:#2c2438e0;color:#fff;padding:9px 16px;border-radius:14px;font-size:13px;z-index:99;max-width:86%;text-align:center';
+  $('app').appendChild(el);setTimeout(()=>el.remove(),1800);
+}
+const online=()=>!document.hidden&&page==='chat';
+
+/* ============ 渲染 ============ */
+function render(){
+  const r=R(), app=$('app');
+  app.dataset.theme=S.app.theme||'lavender';
+  app.style.background=S.app.wall?`center/cover no-repeat url("${S.app.wall}")`:'';
+  let h='';
+  const head=`<header><span id="time">${hhmm()}</span><span>✦ ${esc(S.app.name)} ✦</span><span>◉ ▰</span></header>`;
+
+  if(page==='lock'){
+    h=head+`<div class="lock"><div class="clock" id="clock">${hhmm()}</div>
+      <small>${new Date().toLocaleDateString('zh-CN',{dateStyle:'full'})}</small>
+      <button class="primary" style="margin-top:14px;padding:12px 26px" onclick="go('home')">⌃ 点击解锁</button></div>
+      <div class="homebar" onclick="go('home')"></div>`;
+  }
+
+  if(page==='home'){
+    h=head+`<main><div class="scroll">
+      <h1>${esc(S.app.name)}</h1>
+      <p class="sub">属于你的小世界 · 字卡模拟</p>
+      <div class="apps">
+        ${appTile('roles','👤','角色档案')}${appTile('pool','📚','专属卡池')}${appTile('chat','💬','字卡聊天')}
+        ${appTile('diary','📓','双向日记')}${appTile('letters','💌','私人邮局')}${appTile('gifts','🎁','心意礼物')}
+      </div>
+      <section onclick="go('chat')" style="cursor:pointer">
+        <div class="row"><span class="chip">当前角色</span><b style="flex:1">${esc(r.name)}</b><small>${r.chat.length} 条</small></div>
+        <p class="sub" style="margin:8px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${lastPreview(r)}</p>
+      </section>
+      <section style="background:var(--accent-soft);border-color:transparent" onclick="go('chat')">
+        <div class="row"><span style="font-size:20px">🗂</span><div style="flex:1"><b style="font-size:14px">提问卡</b>
+          <p class="sub" style="margin:2px 0 0">问题 + 选项发成一张卡片，对方回你一张已选卡片</p></div><small>›</small></div>
+      </section>
+      <p class="muted">所有内容纯随机，只存在这台设备上</p>
+      </div>
+      <div class="dock">
+        <button class="${page==='chat'?'on':''}" onclick="go('chat')">💬</button>
+        <button onclick="go('diary')">📓</button>
+        <button onclick="go('letters')">💌</button>
+        <button onclick="go('settings')">⚙️</button>
+        <button onclick="go('lock')">🔒</button>
+      </div></main>
+      <div class="homebar" onclick="go('home')"></div>`;
+  }
+
+  if(page==='chat') h=head+chatHTML(r);
+  if(page==='roles') h=head+`<main><div class="scroll">${navHTML('角色档案')}
+      ${S.roles.map((a,i)=>`<section><div class="row">
+        <div class="avatar">${a.avatar?`<img class="avatar" src="${a.avatar}" alt="">`:'👤'}</div>
+        <b style="flex:1">${esc(a.name)}</b>
+        <button class="${i===S.active?'primary':''}" onclick="switchRole(${i})">${i===S.active?'当前':'切换'}</button>
+        ${S.roles.length>1?`<button class="ghost" onclick="delRole(${i})">删除</button>`:''}
+      </div></section>`).join('')}
+      <section>
+        <h3>编辑当前角色</h3>
+        <label>昵称</label><input id="rn" value="${esc(r.name)}">
+        <label>头像</label><input type="file" accept="image/*" onchange="upload(this,'avatar')">
+        <div class="row" style="margin-top:12px"><button class="primary" style="flex:1" onclick="saveRoleName()">保存昵称</button>
+        <button style="flex:1" onclick="addRole()">新建角色</button></div>
+      </section></div></main>`;
+
+  if(page==='pool'){
+    const fields=[['pool','聊天字卡','每行一张卡，等概率抽取'],['proactive','主动消息卡池',''],['answers','提问卡附言','对方选完答案后附的一句话'],
+      ['call','通话台词','打电话时偶尔说的一句'],
+      ['focus','专注陪伴开场','进入专注时对方说的一句'],['diary','角色日记',''],['letters','角色信件',''],['comments','留言 / 回礼回复',''],['caught','偷看被发现','']];
+    h=head+`<main><div class="scroll">${navHTML('专属卡池')}
+      <p class="sub">当前角色：${esc(r.name)} · 每行一张卡</p>
+      ${fields.map(([k,t,tip])=>`<label>${t}${tip?` · ${tip}`:''}</label><textarea id="p_${k}">${esc(r[k]||'')}</textarea>`).join('')}
+      <div class="row" style="margin:14px 0"><button class="primary" style="flex:1" onclick="savePool()">保存全部卡池</button></div>
+      </div></main>`;
+  }
+
+  if(page==='diary') h=head+`<main><div class="scroll">${navHTML('双向日记')}
+      <section><h3>我的日记</h3><textarea id="journal" placeholder="今天发生了什么…"></textarea>
+        <div class="row" style="margin-top:10px"><button class="primary" style="flex:1" onclick="saveJournal()">保存日记</button></div></section>
+      ${r.journals.length?'':`<p class="sub" style="text-align:center;margin-top:18px">还没有日记，写一篇试试</p>`}
+      ${r.journals.map(j=>`<section><small>${esc(j.time)}</small><pre>${esc(j.text)}</pre>
+        ${j.comment?`<div class="qnote">角色留言：${esc(j.comment)}</div>`:''}</section>`).join('')}
+      <section><h3>角色的私人日记</h3>
+        <div class="row"><button class="primary" style="flex:1" onclick="peekDiary()">悄悄翻开</button></div>
+        ${peek?`<pre style="margin-top:12px">${esc(peek)}</pre>`:`<p class="sub" style="margin-top:10px">有 ${S.app.chance}% 的概率被发现</p>`}</section>
+      </div></main>`;
+
+  if(page==='letters') h=head+`<main><div class="scroll">${navHTML('私人邮局')}
+      <section><label>标题</label><input id="subject" placeholder="给你的一封信">
+        <label>正文</label><textarea id="letter" placeholder="写点什么…"></textarea>
+        <div class="row" style="margin-top:12px"><button class="primary" style="flex:1" onclick="sendLetter()">寄出信件</button>
+        <button style="flex:1" onclick="receiveLetter()">看有没有来信</button></div></section>
+      ${r.mail.map((m,i)=>`<section><div class="row"><span class="chip">${m.me?'寄出':'收到'}</span><small style="flex:1">${esc(m.time)}</small></div>
+        <h3 style="margin-top:8px">${esc(m.subject)}</h3>
+        ${m.me||m.open?`<pre>${esc(m.text)}</pre>`:`<button class="primary" style="margin-top:6px" onclick="openMail(${i})">💌 拆开信封</button>`}</section>`).join('')}
+      </div></main>`;
+
+  if(page==='gifts') h=head+`<main><div class="scroll">${navHTML('心意礼物')}
+      <p class="sub">全部免费，没有货币和好感度</p>
+      <section><div class="giftgrid">${GIFTS.map((g,i)=>`<button onclick="gift(${i})">${esc(g)}</button>`).join('')}</div>
+        <label>附言（选填，先填再点礼物）</label><input id="giftNote" placeholder="想说的话">
+        <div class="row" style="margin-top:10px"><button style="flex:1" onclick="receiveGift()">看看有没有收到礼物</button></div></section>
+      ${r.gifts.map(g=>`<section><div class="row"><span class="chip">${g.me?'送出':'收到'}</span><small style="flex:1">${esc(g.time)}</small></div>
+        <h3 style="margin-top:6px">${esc(g.gift)}</h3>${g.note?`<p>${esc(g.note)}</p>`:''}
+        ${g.reply?`<div class="qnote">${esc(g.reply)}</div>`:''}</section>`).join('')}
+      </div></main>`;
+
+  if(page==='settings') h=head+`<main><div class="scroll">${navHTML('设置与备份')}
+      <section><label>小手机名称</label><input id="pn" value="${esc(S.app.name)}">
+        <label>主题</label><select id="theme">${[['lavender','淡紫'],['cream','奶油'],['blue','雾蓝'],['dark','深色']].map(([v,t])=>`<option value="${v}" ${S.app.theme===v?'selected':''}>${t}</option>`).join('')}</select>
+        <label>壁纸</label><input type="file" accept="image/*" onchange="upload(this,'wall')">
+        <div class="row" style="margin-top:8px"><button class="ghost" onclick="S.app.wall='';save();render()">移除壁纸</button></div>
+        <hr>
+        <label>偷看日记被发现概率（0–100）</label><input id="chance" type="number" min="0" max="100" value="${S.app.chance}">
+        <label>留言 / 回信 / 回礼 概率（0–100）</label><input id="rc" type="number" min="0" max="100" value="${S.app.replyChance}">
+        <label>对方发表情 / 表情包的概率（0–100）· 只会用你加过的表情包</label><input id="ec" type="number" min="0" max="100" value="${S.app.emojiChance}">
+        <div class="row" style="margin-top:14px"><button class="primary" style="flex:1" onclick="saveSettings()">保存设置</button></div></section>
+      <section><h3>模拟通话</h3>
+        <p class="sub">字卡模拟，不申请麦克风和摄像头权限。来电仅在网页打开且可见时触发。</p>
+        ${callSettingsHTML(r)}
+        <div class="row"><button style="flex:1" onclick="ringIn(true,'voice')">测试语音来电</button>
+          <button style="flex:1" onclick="ringIn(true,'video')">测试视频来电</button></div>
+        <div class="row" style="margin-top:8px"><button class="ghost" style="flex:1" onclick="toggleFocus()">${S.app.focus.on?'退出专注陪伴':'进入专注陪伴'}</button></div>
+        <p class="sub" style="margin-top:10px">专注期间对方不会发主动消息、也不会来电，但你随时可以发消息过去。</p></section>
+      <section><h3>互动节奏 · ${esc(r.name)}</h3>
+        ${[['min','首次回复最短（秒）',0,120],['max','首次回复最长（秒）',0,120],['countMin','最少回复条数',1,10],['countMax','最多回复条数',1,10],['gapMin','连发最短间隔（秒）',0,60],['gapMax','连发最长间隔（秒）',0,60],['idle','主动消息等待（分钟）',1,180],['proMin','主动消息最少条数',1,10],['proMax','主动消息最多条数',1,10]].map(([k,t,a,b])=>`<label>${t}</label><input id="ic_${k}" type="number" min="${a}" max="${b}" value="${cfg(r)[k]}">`).join('')}
+        ${[['active','开启主动消息'],['repeat','按间隔重复主动发送'],['typing','显示正在输入']].map(([k,t])=>`<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="ic_${k}" style="width:auto" ${cfg(r)[k]?'checked':''}> ${t}</label>`).join('')}
+        <div class="row" style="margin-top:14px"><button class="primary" style="flex:1" onclick="saveInteraction()">保存互动节奏</button></div></section>
+      <section><h3>备份</h3>
+        <div class="row"><button class="primary" style="flex:1" onclick="backup()">导出备份</button></div>
+        <label>导入备份（会覆盖当前全部数据）</label><input type="file" accept=".json,application/json" onchange="restore(this)">
+        <p class="sub" style="margin-top:10px">数据只存在这个浏览器里，清理浏览器数据会丢失，记得定期备份。</p></section>
+      </div></main>`;
+
+  const oldScroll=app.querySelector('.scroll')?.scrollTop||0;
+  app.innerHTML=h+sheetHTML()+callHTML()+photoHTML();
+  if(call.min)bindCallDrag();
+  const t=$('time'); if(t)t.textContent=hhmm();
+  if(page==='chat'){refreshChat(R());requestAnimationFrame(fitViewport)}
+  else{const sc=app.querySelector('.scroll');if(sc)sc.scrollTop=oldScroll}
+}
+function lastPreview(r){
+  if(!r.chat.length)return '还没有聊天，去发一张字卡吧';
+  const m=r.chat[r.chat.length-1];
+  const txt=m.type==='question'?'[提问卡] '+m.q:m.type==='answer'?'[已选择] '+(m.q||''):m.type==='call'?'['+(m.mode==='video'?'视频':'语音')+'通话] '+m.rec:(m.text||(m.img?'[图片]':''));
+  return (m.me?'我：':'对方：')+String(txt).replace(/\n/g,' ');
+}
+const appTile=(p,i,t)=>`<button class="app" onclick="go('${p}')"><b>${i}</b><span>${t}</span></button>`;
+const navHTML=t=>`<div class="nav"><button onclick="go('home')">‹</button><h2>${esc(t)}</h2></div>`;
+
+/* ============ 聊天 ============ */
+function chatHTML(r){
+  return `<main>
+    <div class="nav"><button onclick="go('home')">‹</button>
+      <div class="avatar" style="width:36px;height:36px;border-radius:12px;font-size:16px">${r.avatar?`<img class="avatar" src="${r.avatar}" alt="" style="width:36px;height:36px;border-radius:12px">`:'👤'}</div>
+      <h2 style="flex:1">${esc(r.name)}</h2>
+      <button onclick="dialOut('voice')" title="语音通话" aria-label="语音通话">📞</button>
+      <button onclick="dialOut('video')" title="视频通话" aria-label="视频通话">📹</button>
+      <button onclick="go('pool')" title="卡池">📚</button></div>
+    ${focusBar()}
+    <div id="msgList">${r.chat.map(msgHTML).join('')}${wstate(r).busy&&cfg(r).typing?typingHTML():''}</div>
+    <div class="composer">
+      <div class="crow">
+        <input id="msg" placeholder="输入消息…" value="${esc(draft)}" oninput="draft=this.value" onfocus="setTimeout(fitViewport,260)" onkeydown="if(event.key==='Enter'){event.preventDefault();send()}">
+        <button class="send" onclick="send()">发送</button>
+      </div>
+      <div class="tools">
+        <button onclick="togglePanel('emoji')">☺ 表情</button>
+        <button onclick="togglePanel('sticker')">🖼 表情包</button>
+        <button onclick="$('chatPhoto').click()">📷 图片</button><input hidden id="chatPhoto" type="file" accept="image/*" onchange="choosePhoto(this)">
+        <button class="qbtn" onclick="openQuestion()">🗂 提问卡</button>
+      </div>
+      ${panel==='emoji'?`<div class="panel"><div class="emojis">${EMOJIS.map(e=>`<button class="emoji" onclick="insert('${e}')">${e}</button>`).join('')}</div></div>`:''}
+      ${panel==='sticker'?`<div class="panel"><label>上传表情包</label><input type="file" accept="image/*" multiple onchange="upload(this,'sticker')">
+        <div class="row" style="margin-top:8px">${S.stickers.map((s,i)=>`<div style="text-align:center"><img class="sticker" src="${s}" onclick="sendSticker(${i})"><button class="ghost" style="font-size:11px;padding:4px 8px;margin-top:4px" onclick="delSticker(${i})">删除</button></div>`).join('')}</div></div>`:''}
+    </div>
+  </main>`;
+}
+const typingHTML=()=>`<div class="typing"><i></i><i></i><i></i></div>`;
+
+function msgHTML(m){
+  const side=m.me?'mine':'';
+  if(m.type==='question'){
+    return `<div class="line ${side}"><div class="qcard">
+      <div class="qhead"><span class="chip">🗂 提问卡</span><small>${esc(m.time||'')}</small></div>
+      <h4>${esc(m.q)}</h4>
+      <div class="optlist">${m.opts.map((o,i)=>`<div class="opt"><span class="k">${KEYS[i]||i+1}</span><span>${esc(o)}</span></div>`).join('')}</div>
+      <div class="qmeta"><small>${m.mode==='multi'?'多选':'单选'} · ${m.opts.length} 个选项</small><small>等待选择…</small></div>
+    </div></div>`;
+  }
+  if(m.type==='answer'){
+    const set=(m.picks||[]).map(Number);
+    return `<div class="line"><div class="qcard" style="background:linear-gradient(180deg,var(--accent-soft),var(--card-solid) 52%)">
+      <div class="qhead"><span class="chip">✓ 已选择</span><small>${esc(m.time||'')}</small></div>
+      <h4 style="margin-bottom:10px;color:var(--sub);font-weight:500;font-size:13.5px">${esc(m.q)}</h4>
+      <div class="optlist">${m.opts.map((o,i)=>`<div class="opt ${set.includes(i)?'on':''}"><span class="k">${KEYS[i]||i+1}</span><span>${esc(o)}</span>${set.includes(i)?'<span style="margin-left:auto;font-size:12px">✓</span>':''}</div>`).join('')}</div>
+      ${m.note?`<div class="qnote">“${esc(m.note)}”</div>`:''}
+      <div class="qmeta"><small>${set.length>1?'选了 '+set.length+' 项':'单选'}</small><small>已答复</small></div>
+    </div></div>`;
+  }
+  if(m.emoji) return `<div class="line ${side}"><div class="bubble emobub">${esc(m.emoji)}</div></div>`;
+  if(m.type==='call') return `<div class="callrec"><span>${m.mode==='video'?'📹 视频':'📞 语音'} · ${m.dir==='in'?'对方来电 · ':m.dir==='out'?'我拨出 · ':''}${esc(m.rec||'未接通')} · ${esc(m.time||'')}</span></div>`;
+  if(m.img) return `<div class="line ${side}"><div class="bubble ${m.type==='image'?'photo-bubble':''}"><img src="${esc(m.img)}" alt="${m.type==='image'?'聊天图片':'表情包'}" onclick="viewPhoto(this.src)"></div></div>`;
+  const txt=String(m.text||'');
+  if(txt.length<=4&&txt&&!/[0-9A-Za-z\u4e00-\u9fa5]/.test(txt)) return `<div class="line ${side}"><div class="bubble emobub">${esc(txt)}</div></div>`;
+  return `<div class="line ${side}"><div class="bubble">${esc(m.text)}</div></div>`;
+}
+function refreshChat(r){
+  if(page!=='chat'||R()!==r)return;
+  const list=$('msgList'); if(!list||r!==R())return;
+  list.innerHTML=r.chat.map(msgHTML).join('')+(wstate(r).busy&&cfg(r).typing?typingHTML():'');
+  list.scrollTop=list.scrollHeight;
+}
+
+/* ============ 发消息队列 ============ */
+const Q=new Map();
+function wstate(r){if(!Q.has(r))Q.set(r,{jobs:[],busy:false});return Q.get(r)}
+const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
+function enqueue(r,job){const q=wstate(r);q.jobs.push(job);drain(r)}
+async function drain(r){
+  const q=wstate(r); if(q.busy)return; q.busy=true; refreshChat(r);
+  try{
+    while(q.jobs.length&&S.roles.includes(r)){
+      const job=q.jobs.shift(), c=cfg(r);
+      await sleep(rand(c.min,c.max)*1000);
+      if(!S.roles.includes(r))break;
+      if(job.kind==='answer'){
+        if(job.pro&&(!online()||R()!==r))break;
+        r.chat.push(job.msg); save(); refreshChat(r);
+      }else{
+        for(let i=0;i<job.items.length;i++){
+          if(i)await sleep(rand(c.gapMin,c.gapMax)*1000);
+          if(!S.roles.includes(r)||(job.pro&&(!online()||R()!==r)&&!callActive()))break;
+          const it=job.items[i];
+          const msg=it.kind==='emoji'?{me:false,emoji:it.e,time:hhmm()}
+            :it.kind==='sticker'?{me:false,img:it.src,time:hhmm()}
+            :{me:false,text:it.text,time:hhmm()};
+          r.chat.push(msg); save(); refreshChat(r);
+        }
+      }
+      idleSince=Date.now();
+    }
+  }finally{q.busy=false;refreshChat(r)}
+}
+function buildItems(r,c){
+  const n=rand(c.countMin,c.countMax),items=[];
+  for(let i=0;i<n;i++){
+    if(Math.random()*100<(S.app.emojiChance||0)){
+      if(S.stickers.length&&Math.random()<0.45)items.push({kind:'sticker',src:pick(S.stickers)});
+      else items.push({kind:'emoji',e:pick(EMOJIS)});
+    }else{
+      const t=pick(lines(c.proactivePool?r.proactive:r.pool));
+      if(t)items.push({kind:'text',text:t});
+    }
+  }
+  return items;
+}
+function replyText(r,text){
+  const c=cfg(r);
+  const items=text!==undefined?[{kind:'text',text}]:buildItems(r,c);
+  idleSince=Date.now();proactiveSent=false;
+  if(items.length)enqueue(r,{kind:'items',items});
+}
+
+/* ============ 发送操作 ============ */
+function send(){
+  if(!draft.trim())return;
+  const r=R(), keep=document.activeElement&&document.activeElement.id==='msg';
+  r.chat.push({me:true,text:draft,time:hhmm()}); draft='';
+  save(); render(); replyText(r);
+  if(keep)requestAnimationFrame(()=>{const i=$('msg');if(i){i.focus({preventScroll:true});fitViewport()}});
+}
+function sendSticker(i){
+  const r=R(); if(!S.stickers[i])return;
+  r.chat.push({me:true,img:S.stickers[i],time:hhmm()}); panel=''; save(); render(); replyText(r);
+}
+async function readImage(file,max=1600){
+  if(!file||!file.type.startsWith('image/')||file.type==='image/svg+xml')throw Error('请选择常见的图片格式（JPG、PNG、WebP 等）');
+  if(file.size>20*1024*1024)throw Error('请选择 20MB 以下的图片');
+  const data=await new Promise((ok,no)=>{const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=no;rd.readAsDataURL(file)});
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=data});
+  if(im.width<=max&&im.height<=max&&file.size<800000)return data;
+  const ratio=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(im.width*ratio));c.height=Math.max(1,Math.round(im.height*ratio));
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/webp',.87);
+}
+async function choosePhoto(el){
+  const r=R(),file=el.files[0];if(!file)return;
+  try{const src=await readImage(file,1600);if(!S.roles.includes(r)||R()!==r)return;photoDraft={r,src};render()}catch(e){toast(e.message||'图片读取失败')}
+}
+function viewPhoto(src){photoOpen=src;render()}
+function closePhoto(){photoOpen=null;photoDraft=null;render()}
+function sendPhoto(){if(!photoDraft)return;const {r,src}=photoDraft;photoDraft=null;if(!S.roles.includes(r))return;
+  r.chat.push({me:true,type:'image',img:src,time:hhmm()});panel='';save();render();replyText(r);
+}
+function photoHTML(){
+  const src=photoDraft?.src||photoOpen;if(!src)return '';
+  return `<div class="photo-preview"><img src="${esc(src)}" alt="图片预览"><div class="row"><button onclick="closePhoto()">${photoDraft?'取消':'关闭'}</button>${photoDraft?'<button class="primary" onclick="sendPhoto()">发送图片</button>':''}</div></div>`;
+}
+function delSticker(i){S.stickers.splice(i,1);save();render()}
+function insert(e){
+  draft=(draft||'')+e; render();
+  const i=$('msg'); if(i){i.focus();i.setSelectionRange(draft.length,draft.length)}
+}
+
+/* ============ 提问卡 ============ */
+function openQuestion(){
+  qDraft={q:'',opts:['',''],mode:'single'}; sheet='question'; render(); reOpts();
+  setTimeout(()=>{const i=$('qTitle');if(i)i.focus()},120);
+}
+function closeSheet(){sheet='';render()}
+function reOpts(){
+  const box=$('optBox'); if(!box)return;
+  box.innerHTML=qDraft.opts.map((v,i)=>`<div class="optrow">
+    <span class="idx">${KEYS[i]||i+1}</span>
+    <input value="${esc(v)}" placeholder="选项 ${i+1}" oninput="qDraft.opts[${i}]=this.value">
+    ${qDraft.opts.length>2?`<button class="del" onclick="delOpt(${i})">×</button>`:''}
+  </div>`).join('');
+}
+function addOpt(){if(qDraft.opts.length>=6)return toast('最多 6 个选项');qDraft.opts.push('');reOpts();
+  const ins=$('optBox').querySelectorAll('input');if(ins.length)ins[ins.length-1].focus()}
+function delOpt(i){qDraft.opts.splice(i,1);reOpts()}
+function setMode(m){qDraft.mode=m;document.querySelectorAll('.seg button').forEach((b,i)=>b.classList.toggle('on',(i===0)===(m==='single')))}
+function sendQuestion(){
+  const q=($('qTitle').value||'').trim();
+  const opts=qDraft.opts.map(v=>String(v).trim()).filter(Boolean);
+  if(!q)return toast('先写一个问题');
+  if(opts.length<2)return toast('至少两个选项');
+  const r=R();
+  const msg={type:'question',me:true,q,opts,mode:qDraft.mode,time:hhmm()};
+  r.chat.push(msg); sheet=''; save(); render();
+  // 生成对方的回答卡
+  const c=cfg(r);
+  const picks=[];
+  if(qDraft.mode==='multi'){
+    const n=Math.min(opts.length,1+Math.floor(Math.random()*2));
+    const idx=opts.map((_,i)=>i);
+    for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}
+    picks.push(...idx.slice(0,n).sort((a,b)=>a-b));
+  }else{
+    picks.push(Math.floor(Math.random()*opts.length));
+  }
+  const note=Math.random()*100<S.app.replyChance?pick(lines(r.answers)):'';
+  enqueue(r,{kind:'answer',msg:{type:'answer',me:false,q,opts,picks,note,time:hhmm()}});
+}
+function sheetHTML(){
+  if(sheet!=='question')return '';
+  return `<div class="sheetwrap" onclick="if(event.target===this)closeSheet()">
+    <div class="sheet">
+      <div class="grip"></div>
+      <h3>发一张提问卡</h3>
+      <p class="sub">对方会随机选一个答案，并附一句话</p>
+      <label>问题</label>
+      <input id="qTitle" placeholder="比如：今晚想吃什么？" value="${esc(qDraft.q)}" oninput="qDraft.q=this.value">
+      <label style="margin-top:14px">选项（2–6 个）</label>
+      <div id="optBox"></div>
+      <div class="row" style="margin-top:8px"><button class="ghost" style="flex:1" onclick="addOpt()">＋ 添加选项</button></div>
+      <label>选择方式</label>
+      <div class="seg">
+        <button class="${qDraft.mode==='single'?'on':''}" onclick="setMode('single')">单选</button>
+        <button class="${qDraft.mode==='multi'?'on':''}" onclick="setMode('multi')">多选</button>
+      </div>
+      <div class="sheetacts">
+        <button class="ghost" onclick="closeSheet()">取消</button>
+        <button class="primary" onclick="sendQuestion()">发出提问卡</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ============ 模拟通话（纯界面模拟，不调用麦克风/摄像头） ============ */
+let call={st:'idle',dir:'out',mode:'voice',role:null,t0:0,min:false,x:null,y:null,line:'',lineAt:0,mut:false,spk:true,camera:true,ring:null};
+let lastCallAt=Date.now(),nextCallCheck=Date.now()+60000,reminder=null,ringTimer=null,audioCtx=null;
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const callDur=()=>call.t0?Math.floor((Date.now()-call.t0)/1000):0;
+const callActive=()=>call.st!=='idle';
+document.addEventListener('pointerdown',()=>{try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})}catch(e){}});
+function ringTone(){if(!S.app.calls.sound||!audioCtx||audioCtx.state!=='running')return;try{const t=audioCtx.currentTime;[0,.19].forEach(d=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=520;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.001,t+d);g.gain.exponentialRampToValueAtTime(.08,t+d+.04);g.gain.exponentialRampToValueAtTime(.001,t+d+.16);o.start(t+d);o.stop(t+d+.18)})}catch(e){}}
+function stopRing(){clearInterval(ringTimer);ringTimer=null}
+function beginCall(mode,dir,r){if(callActive())return false;photoDraft=null;photoOpen=null;
+ Object.assign(call,{st:dir==='in'?'ringing':'waiting',dir,mode:mode==='video'?'video':'voice',role:r,t0:0,min:false,x:null,y:null,line:'',lineAt:0,mut:false,spk:true,camera:true,ring:null});lastCallAt=Date.now();render();return true}
+function dialOut(mode='voice'){
+  if(callActive())return toast('现在正在通话中');
+  if(!online())page='chat';
+  if(!beginCall(mode,'out',R()))return;
+  call.ring=setTimeout(()=>{if(call.st!=='waiting')return;if(Math.random()<.8)connectCall();else endCall('对方未接听')},rand(3,6)*1000);
+}
+function connectCall(){clearTimeout(call.ring);stopRing();if(call.st==='idle')return;call.st='active';call.t0=Date.now();call.lineAt=Date.now();call.line=pick(lines(call.role.call));render()}
+function ringIn(force=false,mode='voice',r=R()){
+ if(callActive()||(!force&&S.app.focus.on))return;
+ if(!beginCall(mode,'in',r))return;
+ ringTone();ringTimer=setInterval(ringTone,2600);
+ call.ring=setTimeout(()=>{if(call.st==='ringing')endCall('未接来电')},25000);
+}
+function answerCall(){if(call.st==='ringing')connectCall()}
+function rejectCall(){if(call.st==='ringing')endCall('已拒绝')}
+function endCall(rec){clearTimeout(call.ring);stopRing();const r=call.role;
+ if(r&&S.roles.includes(r)){r.chat.push({type:'call',mode:call.mode,dir:call.dir,rec,time:hhmm()});save()}
+ call.st='idle';call.min=false;call.t0=0;call.line='';call.ring=null;call.role=null;lastCallAt=Date.now();nextCallCheck=lastCallAt+60000;render();
+}
+function hangup(){if(call.st==='idle')return;endCall(call.st==='active'?'通话时长 '+fmt(callDur()):call.st==='ringing'?'已拒绝':'已取消')}
+function replyCallMessage(){const r=call.role;endCall('已拒绝 · 准备回复消息');const i=S.roles.indexOf(r);if(i>=0){S.active=i;save();go('chat');$('msg')?.focus()}}
+function remindCall(){const r=call.role,mode=call.mode;endCall('稍后提醒');reminder={r,mode,at:Date.now()+5*60000};toast('5 分钟后再次提醒（网页开启时）')}
+function minimizeCall(){if(call.st==='active'){call.min=true;render()}}
+function restoreCall(){call.min=false;render()}
+function toggleMute(){call.mut=!call.mut;render()}
+function toggleSpk(){call.spk=!call.spk;render()}
+function toggleCamera(){call.camera=!call.camera;render()}
+function callHTML(){
+ if(!callActive())return '';
+ const r=call.role||R(),video=call.mode==='video',kind=video?'视频':'语音',ringing=call.st==='ringing',active=call.st==='active';
+ const media=r.callMedia||{},bg=media[call.mode+(active?'Active':'Ring')]||(video&&active?r.avatar:'');
+ const av=r.avatar?`<div class="avbig"><img src="${esc(r.avatar)}" alt=""></div>`:'<div class="avbig">👤</div>';
+ const status=ringing?'邀请你进行'+kind+'通话':active?`<span id="callTime">${fmt(callDur())}</span>`:'正在等待对方接受邀请…';
+ if(call.min){
+  if(call.x==null){call.x=Math.max(10,($('app').clientWidth||390)-204);call.y=92}
+  return `<div class="calldock" id="calldock" style="left:${call.x}px;top:${call.y}px"><div class="mini-av">${video?'📹':'📞'}</div><div class="mini-txt"><b>${esc(r.name)}</b><small id="callTime">${fmt(callDur())}</small></div><button class="mini-x" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();hangup()">✕</button></div>`;
+ }
+ return `<div class="callview ${video?'video':''}">
+ ${bg&&(!video||call.camera||!active)?`<img class="callbg" src="${esc(bg)}" alt="">`:''}
+ ${video&&active&&!call.camera?'<div class="camera-off"></div>':''}
+ <div class="calltop"><span>${hhmm()}</span><span>${kind}通话 · 模拟</span></div>
+ <div class="callmid">${(!video||!bg||!active)&&! (video&&ringing&&bg)?`<div class="avwrap">${av}</div>`:''}
+ <h2 class="callname">${esc(r.name)}</h2><div class="callstatus">${status}</div><div class="callsub ${call.line?'on':''}" id="callSub">${esc(call.line||'')}</div></div>
+ <div class="callbtns">${ringing?`<div class="callrow"><button class="cbtn" onclick="replyCallMessage()">💬<span>回复消息</span></button><button class="cbtn" onclick="remindCall()">◷<span>稍后提醒</span></button></div>
+ <div class="callrow"><button class="cend" onclick="rejectCall()">☎<span>拒绝</span></button><button class="cans" onclick="answerCall()">${video?'📹':'📞'}<span>接听</span></button></div>`:active?`<div class="callrow"><button class="cbtn ${call.mut?'on':''}" onclick="toggleMute()">${call.mut?'🔇':'🎙'}<span>${call.mut?'取消静音':'静音'}</span></button>${video?`<button class="cbtn ${!call.camera?'on':''}" onclick="toggleCamera()">▣<span>${call.camera?'关闭画面':'开启画面'}</span></button>`:`<button class="cbtn ${call.spk?'on':''}" onclick="toggleSpk()">🔊<span>免提</span></button>`}<button class="cbtn" onclick="minimizeCall()">▽<span>小窗</span></button></div><div class="callrow"><button class="cend" onclick="hangup()">☎<span>挂断</span></button></div>`:`<div class="callrow"><button class="cend" onclick="hangup()">☎<span>取消</span></button></div>`}</div></div>`;
+}
+function bindCallDrag(){
+  const el=$('calldock'); if(!el)return;
+  const box=$('app').getBoundingClientRect();
+  let sx=0,sy=0,ox=0,oy=0,moved=false,drag=false;
+  el.addEventListener('pointerdown',e=>{
+    if(e.target.closest('.mini-x'))return;
+    drag=true;moved=false;sx=e.clientX;sy=e.clientY;
+    const r=el.getBoundingClientRect();ox=r.left-box.left;oy=r.top-box.top;
+    try{el.setPointerCapture(e.pointerId)}catch(_){}
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(Math.abs(dx)>4||Math.abs(dy)>4)moved=true;
+    const w=el.offsetWidth,h=el.offsetHeight;
+    let x=Math.min(Math.max(6,ox+dx),box.width-w-6);
+    let y=Math.min(Math.max(6,oy+dy),box.height-h-6);
+    el.style.left=x+'px';el.style.top=y+'px';call.x=x;call.y=y;
+  });
+  el.addEventListener('pointerup',()=>{drag=false;if(!moved)restoreCall()});
+  el.addEventListener('pointercancel',()=>{drag=false});
+}
+
+/* ============ 专注陪伴 ============ */
+function toggleFocus(){
+  const f=S.app.focus;
+  if(f.on){f.on=false;f.since=0;toast('已退出专注陪伴');}
+  else{f.on=true;f.kind=f.kind||'study';f.since=Date.now();toast('进入专注陪伴 · 对方不会主动打扰');
+    const r=R(),t=pick(lines(r.focus||'好，我陪你'));
+    if(t){r.chat.push({me:false,text:t,time:hhmm()});save()}}
+  save();render();
+  if(page==='chat')refreshChat(R());
+}
+function setFocusKind(k){S.app.focus.kind=k;save();render()}
+function focusDur(){
+  const s=Math.max(0,Math.floor((Date.now()-(S.app.focus.since||Date.now()))/1000));
+  const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
+  return (h?h+'小时':'')+m+'分';
+}
+function focusBar(){
+  const f=S.app.focus;
+  if(!f.on) return `<div class="focusbar" onclick="toggleFocus()"><span>🎧</span><b>陪伴学习 / 工作</b>
+    <span style="margin-left:auto">点此开启 · 对方不主动打扰</span></div>`;
+  return `<div class="focusbar" onclick="toggleFocus()"><span>🎧</span><b>${f.kind==='work'?'工作':'学习'}中 <span id="focusDur">${focusDur()}</span></b>
+    <div class="fk">
+      <button class="${f.kind==='study'?'on':''}" onclick="event.stopPropagation();setFocusKind('study')">学习</button>
+      <button class="${f.kind==='work'?'on':''}" onclick="event.stopPropagation();setFocusKind('work')">工作</button>
+      <button onclick="event.stopPropagation();toggleFocus()">退出</button>
+    </div></div>`;
+}
+
+/* ============ 其它页面动作 ============ */
+function togglePanel(p){panel=panel===p?'':p;render()}
+function switchRole(i){S.active=i;idleSince=Date.now();proactiveSent=false;save();render()}
+function addRole(){S.roles.push(newRole('新角色'));S.active=S.roles.length-1;save();go('roles')}
+function delRole(i){
+  if(S.roles.length<2)return;
+  if(!confirm('删除角色「'+S.roles[i].name+'」和它的全部记录？'))return;
+  S.roles.splice(i,1);S.active=Math.min(S.active,S.roles.length-1);save();render();
+}
+function saveRoleName(){R().name=($('rn').value||'').trim()||'我的角色';save();render()}
+function savePool(){
+  const r=R();
+  ['pool','proactive','answers','call','focus','diary','letters','comments','caught'].forEach(k=>{const el=$('p_'+k);if(el)r[k]=el.value});
+  save();toast('卡池已保存');render();
+}
+function saveJournal(){
+  const t=($('journal').value||'').trim(); if(!t)return;
+  R().journals.unshift({text:t,time:nowStr(),comment:Math.random()*100<S.app.replyChance?pick(lines(R().comments)):''});
+  save();render();
+}
+function peekDiary(){
+  const r=R();
+  if(Math.random()*100<S.app.chance){
+    peek='被发现了！\n'+(pick(lines(r.caught))||'…');
+    r.chat.push({me:false,text:peek,time:hhmm()});save();
+  }else peek=pick(lines(r.diary))||'还没有日记';
+  render();
+}
+function sendLetter(){
+  const r=R(),text=($('letter').value||'').trim(); if(!text)return toast('正文还没写');
+  r.mail.unshift({me:true,subject:($('subject').value||'').trim()||'一封信',text,time:nowStr(),open:true});
+  if(Math.random()*100<S.app.replyChance)addLetter(r);
+  save();render();
+}
+function addLetter(r){
+  const text=pick(lines(r.letters)); if(!text)return false;
+  r.mail.unshift({me:false,subject:'给你的信',text,time:nowStr(),open:false}); return true;
+}
+function receiveLetter(){const ok=addLetter(R());save();render();if(!ok)toast('暂时没有新信件')}
+function openMail(i){R().mail[i].open=true;save();render()}
+function gift(i){
+  const r=R(),note=($('giftNote').value||'').trim();
+  const reply=Math.random()*100<S.app.replyChance?pick(lines(r.comments)):'';
+  r.gifts.unshift({me:true,gift:GIFTS[i],note,reply,time:nowStr()});
+  if(reply)r.chat.push({me:false,text:reply,time:hhmm()});
+  save();render();
+}
+function receiveGift(){
+  const r=R(); const note=pick(lines(r.comments));
+  r.gifts.unshift({me:false,gift:pick(GIFTS),note,reply:'',time:nowStr()});
+  save();render();toast('收到一份礼物');
+}
+const MEDIA_KEYS=[['voiceRing','语音来电显示'],['voiceActive','语音通话背景'],['videoRing','视频来电显示'],['videoActive','视频通话画面']];
+function callSettingsHTML(r){
+ const c=S.app.calls;
+ return `<label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" id="callEnable" ${c.enabled?'checked':''}>允许角色主动来电</label>
+ <label>语音来电概率（每次判定）</label><input id="callVoice" type="number" min="0" max="100" value="${c.voice}">
+ <label>视频来电概率（每次判定）</label><input id="callVideo" type="number" min="0" max="100" value="${c.video}">
+ <label>来电最短间隔（分钟）</label><input id="callInterval" type="number" min="1" max="180" value="${c.interval}">
+ <label style="display:flex;align-items:center;gap:8px"><input style="width:auto" type="checkbox" id="callSound" ${c.sound?'checked':''}>来电提示音</label>
+ <p class="sub">两种概率之和不得超过 100%；每次满足空闲、冷却且消息队列为空后，最多每分钟判定一次。专注期间不会主动来电。</p>
+ <button class="primary" style="width:100%;margin:5px 0 12px" onclick="saveCallSettings()">保存通话偏好</button>
+ <h3>通话图片 · ${esc(r.name)}</h3>
+ <div class="media-settings">${MEDIA_KEYS.map(([k,t])=>`<div class="media-setting"><label>${t}</label>${r.callMedia?.[k]?`<img src="${esc(r.callMedia[k])}" alt="${t}">`:'<small>使用默认画面</small>'}<input type="file" accept="image/*" onchange="uploadCallMedia(this,'${k}')"><button onclick="resetCallMedia('${k}')">恢复默认</button></div>`).join('')}</div><hr>`;
+}
+function saveCallSettings(){
+ const voice=clampPct($('callVoice').value),video=clampPct($('callVideo').value);
+ if(voice+video>100)return toast('语音与视频概率总和不能超过100%');
+ S.app.calls={enabled:$('callEnable').checked,voice,video,interval:Math.max(1,Math.min(180,Math.round(+$('callInterval').value||10))),sound:$('callSound').checked};
+ nextCallCheck=Date.now()+60000;save();render();toast('通话偏好已保存');
+}
+async function uploadCallMedia(el,k){const r=R(),f=el.files[0];if(!f)return;try{const src=await readImage(f,1600);if(!S.roles.includes(r))return;r.callMedia[k]=src;save();render();toast('图片已保存')}catch(e){toast(e.message||'图片读取失败')}}
+function resetCallMedia(k){delete R().callMedia[k];save();render()}
+function saveSettings(){
+  S.app.name=($('pn').value||'').trim()||'zcqy';
+  S.app.theme=$('theme').value;
+  S.app.chance=Math.max(0,Math.min(100,+$('chance').value||0));
+  S.app.replyChance=Math.max(0,Math.min(100,+$('rc').value||0));
+  const ecEl=$('ec'); if(ecEl)S.app.emojiChance=Math.max(0,Math.min(100,+ecEl.value||0));
+  save();toast('设置已保存');render();
+}
+function saveInteraction(){
+  const r=R(),c={...cfg(r)};
+  [['min',0,120],['max',0,120],['countMin',1,10],['countMax',1,10],['gapMin',0,60],['gapMax',0,60],['idle',1,180],['proMin',1,10],['proMax',1,10]]
+    .forEach(([k,a,b])=>{const el=$('ic_'+k);if(el)c[k]=Math.max(a,Math.min(b,Math.round(+el.value||0)))});
+  ['active','repeat','typing'].forEach(k=>{const el=$('ic_'+k);if(el)c[k]=!!el.checked});
+  [['min','max'],['countMin','countMax'],['gapMin','gapMax'],['proMin','proMax']].forEach(([a,b])=>c[b]=Math.max(c[a],c[b]));
+  r.cfg=c;idleSince=Date.now();proactiveSent=false;save();toast('已保存');render();
+}
+async function upload(el,type){
+  const files=[...el.files]; const r=R();
+  for(const f of files){
+    if(!f.type.startsWith('image/')){toast('请选图片');continue}
+    if(f.size>1600000){toast('图片请小于 1.5MB');continue}
+    const data=await new Promise((ok,no)=>{const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=no;rd.readAsDataURL(f)});
+    if(type==='avatar')r.avatar=data; else if(type==='wall')S.app.wall=data; else S.stickers.push(data);
+  }
+  save();render();
+}
+function backup(){
+  const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=u;a.download='planet-cards-backup.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(u),800);
+}
+async function restore(el){
+  try{
+    const x=JSON.parse(await el.files[0].text());
+    if(!Array.isArray(x.roles)||!x.roles.length||!x.roles.every(r=>['chat','journals','mail','gifts'].every(k=>Array.isArray(r[k]))))throw 0;
+    if(!confirm('会覆盖当前全部数据，继续？'))return;
+    if(callActive())hangup();S=normalize(x);save();go('home');toast('已恢复备份');
+  }catch(e){toast('备份文件无效')}
+}
+
+/* ============ 主动消息 ============ */
+document.addEventListener('visibilitychange',()=>{idleSince=Date.now();proactiveSent=false});
+setInterval(()=>{
+  const r=R(),c=cfg(r),q=wstate(r);
+  if(document.hidden)return;
+  if(S.app.focus.on)return;                       /* 专注陪伴：绝不主动打扰 */
+  if(call.st!=='idle')return;
+  /* 独立的主动来电：队列清空、无弹层、冷却后按分钟判定 */
+  if(q.busy||q.jobs.length||photoDraft||photoOpen||sheet)return;
+  if(reminder&&Date.now()>=reminder.at){const a=reminder;reminder=null;if(S.roles.includes(a.r)){ringIn(true,a.mode,a.r);return}}
+  const cc=S.app.calls,now=Date.now();
+  if(cc.enabled&&now>=nextCallCheck&&now-lastCallAt>=cc.interval*60000&&now-idleSince>=60000){
+    nextCallCheck=now+60000;const roll=Math.random()*100;
+    if(roll<cc.voice){ringIn(false,'voice',r);return}
+    if(roll<cc.voice+cc.video){ringIn(false,'video',r);return}
+  }
+  if(page==='lock')return;
+  if(page!=='chat')return;
+  if(!c.active||q.busy||q.jobs.length)return;
+  if(!c.repeat&&proactiveSent)return;
+  if(Date.now()-idleSince<c.idle*60000)return;
+  const items=buildItems(r,{...c,countMin:c.proMin,countMax:c.proMax,proactivePool:true});
+  idleSince=Date.now();proactiveSent=true;
+  if(items.length)enqueue(r,{kind:'items',items,pro:true});
+},1000);
+setInterval(()=>{
+  const t=$('time');if(t)t.textContent=hhmm();
+  const c=$('clock');if(c)c.textContent=hhmm();
+  const ft=$('focusDur');if(ft)ft.textContent=focusDur();
+  if(call.st==='active'){
+    const ct=$('callTime');if(ct)ct.textContent=fmt(callDur());
+    /* 通话中偶发一句台词 */
+    if(Date.now()-call.lineAt>9000&&Math.random()<0.12){
+      const r=call.role||R(),pool=lines(r.call||''); if(pool.length){
+        call.line=pick(pool);call.lineAt=Date.now();
+        const sub=$('callSub'); if(sub){sub.textContent=call.line;sub.classList.add('on')}
+        setTimeout(()=>{if(Date.now()-call.lineAt>=8000){call.line='';const s2=$('callSub');if(s2)s2.classList.remove('on')}},8000);
+      }
+    }
+  }
+},1000);
+
+/* ============ 启动 ============ */
+(async()=>{try{db=await openDB();const stored=await readDB();if(stored)S=normalize(stored);else save()}catch(e){db=null}
+try{render()}catch(e){$('app').textContent='启动失败：'+e.message}})();
+</script>
+</body>
+</html>
